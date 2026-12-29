@@ -1,6 +1,6 @@
 # Facebook Advanced
 
-Userscript cá nhân làm Facebook desktop dùng đỡ khổ hơn: lọc quảng cáo (cả bảng tin lẫn cột phải), gợi ý, Reels, Stories, bài AI, từ khóa/regex; khuếch đại âm lượng (hỗ trợ `MediaSourceHandle`), PiP, tự chọn "Tất cả bình luận", làm sạch liên kết — kèm giao diện phong cách **Blue Archive** (Sáng / Tối) và nút icon Halo trên thanh topbar.
+Userscript cá nhân làm Facebook desktop dùng đỡ khổ hơn: lọc quảng cáo (cả bảng tin lẫn cột phải), gợi ý, Reels, Stories, bài AI, từ khóa/regex; khuếch đại âm lượng (hỗ trợ `MediaSourceHandle`), PiP, tự chọn "Tất cả bình luận", làm sạch liên kết — kèm giao diện phong cách **Blue Archive** (Tactical Night) và nút icon Halo trên thanh topbar.
 
 > **Trạng thái dự án: làm cho vui, bảo trì theo tâm trạng.**
 > Script chạy tốt tại thời điểm viết. Facebook đổi DOM/CSS hoặc kỹ thuật ẩn nhãn quảng cáo là có thể hỏng, và tôi sửa khi rảnh. Gặp lỗi cứ mở Issue, không hứa sửa nhanh.
@@ -19,7 +19,7 @@ Userscript cá nhân làm Facebook desktop dùng đỡ khổ hơn: lọc quảng
 
 | Script | Phiên bản | Làm được gì | Cài đặt |
 |---|---|---|---|
-| **Facebook Advanced** | `1.2.10` | Lọc bảng tin & cột phải, thu gọn thanh trái kiểu YouTube, ẩn/hiện thanh phải, khuếch đại âm lượng, PiP, tự mở tất cả bình luận, làm sạch liên kết, giao diện Blue Archive (Sáng/Tối) | [Cài đặt](https://raw.githubusercontent.com/Sang-gg/web-script/main/facebook-script/facebook-advanced.user.js) |
+| **Facebook Advanced** | `1.2.11` | Lọc bảng tin & cột phải, thu gọn thanh trái kiểu YouTube, ẩn/hiện thanh phải, khuếch đại âm lượng, PiP, tự mở tất cả bình luận, làm sạch liên kết, giao diện Blue Archive (Tối) | [Cài đặt](https://raw.githubusercontent.com/Sang-gg/web-script/main/facebook-script/facebook-advanced.user.js) |
 
 3. Tải lại trang Facebook (`facebook.com` hoặc `web.facebook.com`).
 
@@ -68,7 +68,7 @@ Userscript cá nhân làm Facebook desktop dùng đỡ khổ hơn: lọc quảng
 - **Thu gọn thanh trái kiểu YouTube**: thêm nút `≡` bên trái logo Facebook để thu/mở thanh Lối tắt thành dải icon `68px` (nhớ trạng thái và tự hiện tooltip khi rê chuột; tự ẩn trên trang phụ không có thanh Lối tắt).
 - **Ẩn thanh bên phải**: công tắc trong mục **Giao diện** để ẩn cột bên phải (`#right_rail_container`) ở Trang chủ và khi mở bài viết, giữ nguyên khung bình luận Reels/Ảnh.
 - **CSS tùy chỉnh riêng** áp dụng trực tiếp lên trang.
-- Panel Shadow DOM hỗ trợ cả **Tactical Night (Tối)** và **Kivotos Daylight (Sáng)**.
+- Panel Shadow DOM dùng giao diện **Tactical Night (Tối)**.
 
 ### ≡ Hệ thống
 - **Thống kê phiên hiện tại**: số quảng cáo, gợi ý, PYMK, dải Reels, bài AI và từ khóa đã ẩn.

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Facebook Advanced
 // @namespace    https://www.facebook.com/S.A.C.L.B9F
-// @version      1.2.10
+// @version      1.2.11
 // @description  Chặn quảng cáo/gợi ý/AI rác, khuếch đại âm lượng, PiP, mở rộng bình luận, làm sạch liên kết,...
 // @author       Pan
 // @match        https://www.facebook.com/*

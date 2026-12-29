@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Facebook Advanced
 // @namespace    https://www.facebook.com/S.A.C.L.B9F
-// @version      1.2.10
+// @version      1.2.11
 // @description  Chặn quảng cáo/gợi ý/AI rác, khuếch đại âm lượng, PiP, mở rộng bình luận, làm sạch liên kết,...
 // @author       Pan
 // @match        https://www.facebook.com/*
@@ -69,7 +69,6 @@
     customCss: '',
 
     // Hệ thống
-    uiTheme: 'dark',
     debug: false
   });
 
@@ -118,7 +117,6 @@
     out.volumeGain = Math.min(4, Math.max(1, out.volumeGain));
     out.playbackSpeed = Math.min(3, Math.max(0.5, out.playbackSpeed));
     if (!['800', '900', '1000', '1200', '1400', 'full'].includes(out.feedWidth)) out.feedWidth = '1000';
-    if (out.uiTheme !== 'light' && out.uiTheme !== 'dark') out.uiTheme = 'dark';
     return out;
   }
 
@@ -1022,7 +1020,6 @@
   window.addEventListener('auxclick', onLinkClick, true);
 
   const PLUS_GRID_DARK = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' fill='none'%3E%3Cpath d='M20 16.5v7M16.5 20h7' stroke='%234D789E' stroke-opacity='0.22' stroke-width='1'/%3E%3C/svg%3E\")";
-  const PLUS_GRID_LIGHT = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' fill='none'%3E%3Cpath d='M20 16.5v7M16.5 20h7' stroke='%23173B60' stroke-opacity='0.11' stroke-width='1'/%3E%3C/svg%3E\")";
 
   const UI_CSS = `
     :host {
@@ -1054,32 +1051,6 @@
       --success: #43d6a1;
       --grid-bg: ${PLUS_GRID_DARK};
       color: var(--fg);
-    }
-    :host([data-theme="light"]) {
-      /* Light — Kivotos Daylight (anti-glare, WCAG AA) */
-      --bg: #dcebf7;
-      --fg: #173b60;
-      --muted: #3d5670;
-      --primary: #11629e;
-      --primary-fg: #ffffff;
-      --badge-fg: #ffffff;
-      --sidebar: #cde1f2;
-      --sidebar-strong: #bfd7ec;
-      --card: #f0f7fd;
-      --card-strong: #f7fbff;
-      --border: rgba(23, 59, 96, 0.34);
-      --border-strong: rgba(17, 98, 158, 0.48);
-      --card-border: rgba(17, 98, 158, 0.24);
-      --glow: rgba(54, 169, 232, 0.24);
-      --input-bg: #f7fbff;
-      --backdrop: rgba(23, 59, 96, 0.36);
-      --shadow: rgba(23, 59, 96, 0.22);
-      --explosive: #bf2f40;
-      --piercing: #8a5808;
-      --mystic: #11629e;
-      --sonic: #6e3ba8;
-      --success: #166f4a;
-      --grid-bg: ${PLUS_GRID_LIGHT};
     }
     * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--border) var(--sidebar); }
     *::-webkit-scrollbar { width: 8px; height: 8px; }
@@ -1863,7 +1834,7 @@
           el('button', {
             type: 'button', class: 'btn', text: 'Xuất cấu hình (.json)',
             onclick: () => {
-              const blob = new Blob([JSON.stringify({ app: 'Facebook Advanced', author: 'Pan', version: '1.2.10', settings }, null, 2)], { type: 'application/json' });
+              const blob = new Blob([JSON.stringify({ app: 'Facebook Advanced', author: 'Pan', version: '1.2.11', settings }, null, 2)], { type: 'application/json' });
               const a = el('a', { href: URL.createObjectURL(blob), download: `facebook-advanced-pan-${new Date().toISOString().slice(0, 10)}.json` });
               a.click();
               setTimeout(() => URL.revokeObjectURL(a.href), 1500);
@@ -1933,13 +1904,6 @@
     backdrop?.classList.remove('open');
   }
 
-  function syncUiTheme() {
-    if (!uiHost) return;
-    uiHost.setAttribute('data-theme', settings.uiTheme);
-    const btn = shadow?.querySelector('.theme-toggle');
-    if (btn) btn.textContent = settings.uiTheme === 'light' ? '☾' : '☀';
-  }
-
   function mountUi() {
     if (!uiHost?.isConnected) {
       uiHost = document.createElement('div');
@@ -1957,17 +1921,6 @@
         placeholder: 'Tìm cài đặt...',
         'aria-label': 'Tìm cài đặt',
         oninput: () => { searchQuery = searchInput.value; renderTab(); }
-      });
-
-      const themeBtn = el('button', {
-        type: 'button',
-        class: 'icon-btn theme-toggle',
-        title: 'Chuyển giao diện Daylight / Night',
-        'aria-label': 'Chuyển giao diện sáng tối',
-        onclick: () => {
-          saveSettings({ uiTheme: settings.uiTheme === 'light' ? 'dark' : 'light' });
-          syncUiTheme();
-        }
       });
 
       navBox = el('nav', { class: 'nav', 'aria-label': 'Menu cài đặt' },
@@ -1998,13 +1951,12 @@
           el('div', { class: 'brand' },
             el('div', { class: 'brand-row' },
               el('h1', { id: 'pan-fb-adv-title', text: 'Facebook Advanced' }),
-              el('span', { class: 'os-tag', text: 'v1.2.10' })
+              el('span', { class: 'os-tag', text: 'v1.2.11' })
             ),
             el('div', { class: 'subtitle', text: 'https://github.com/Sang-gg/web-script' })
           ),
           el('div', { class: 'hdr-right' },
             searchInput,
-            themeBtn,
             el('button', { type: 'button', class: 'icon-btn', title: 'Đóng (Esc)', 'aria-label': 'Đóng cài đặt', text: '×', onclick: closePanel })
           )
         ),
@@ -2019,7 +1971,6 @@
       // Đặt toastBox sau backdrop để thông báo luôn nổi trên modal.
       shadow.append(style, backdrop, toastBox);
       document.body.append(uiHost);
-      syncUiTheme();
     }
     mountNavButton();
     syncLeftSidebar();
@@ -2100,7 +2051,6 @@
 
   listeners.add(() => {
     applyPageCss();
-    syncUiTheme();
     syncLeftSidebar();
     updateGainValue();
     scheduleScan();
@@ -2147,5 +2097,5 @@
     audioCtx?.close?.().catch(() => {});
   });
 
-  log('Facebook Advanced v1.2.10 đã khởi động.');
+  log('Facebook Advanced v1.2.11 đã khởi động.');
 })();

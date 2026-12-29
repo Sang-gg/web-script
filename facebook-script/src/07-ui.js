@@ -354,7 +354,7 @@
           el('button', {
             type: 'button', class: 'btn', text: 'Xuất cấu hình (.json)',
             onclick: () => {
-              const blob = new Blob([JSON.stringify({ app: 'Facebook Advanced', author: 'Pan', version: '1.2.10', settings }, null, 2)], { type: 'application/json' });
+              const blob = new Blob([JSON.stringify({ app: 'Facebook Advanced', author: 'Pan', version: '1.2.11', settings }, null, 2)], { type: 'application/json' });
               const a = el('a', { href: URL.createObjectURL(blob), download: `facebook-advanced-pan-${new Date().toISOString().slice(0, 10)}.json` });
               a.click();
               setTimeout(() => URL.revokeObjectURL(a.href), 1500);
@@ -424,13 +424,6 @@
     backdrop?.classList.remove('open');
   }
 
-  function syncUiTheme() {
-    if (!uiHost) return;
-    uiHost.setAttribute('data-theme', settings.uiTheme);
-    const btn = shadow?.querySelector('.theme-toggle');
-    if (btn) btn.textContent = settings.uiTheme === 'light' ? '☾' : '☀';
-  }
-
   function mountUi() {
     if (!uiHost?.isConnected) {
       uiHost = document.createElement('div');
@@ -448,17 +441,6 @@
         placeholder: 'Tìm cài đặt...',
         'aria-label': 'Tìm cài đặt',
         oninput: () => { searchQuery = searchInput.value; renderTab(); }
-      });
-
-      const themeBtn = el('button', {
-        type: 'button',
-        class: 'icon-btn theme-toggle',
-        title: 'Chuyển giao diện Daylight / Night',
-        'aria-label': 'Chuyển giao diện sáng tối',
-        onclick: () => {
-          saveSettings({ uiTheme: settings.uiTheme === 'light' ? 'dark' : 'light' });
-          syncUiTheme();
-        }
       });
 
       navBox = el('nav', { class: 'nav', 'aria-label': 'Menu cài đặt' },
@@ -489,13 +471,12 @@
           el('div', { class: 'brand' },
             el('div', { class: 'brand-row' },
               el('h1', { id: 'pan-fb-adv-title', text: 'Facebook Advanced' }),
-              el('span', { class: 'os-tag', text: 'v1.2.10' })
+              el('span', { class: 'os-tag', text: 'v1.2.11' })
             ),
             el('div', { class: 'subtitle', text: 'https://github.com/Sang-gg/web-script' })
           ),
           el('div', { class: 'hdr-right' },
             searchInput,
-            themeBtn,
             el('button', { type: 'button', class: 'icon-btn', title: 'Đóng (Esc)', 'aria-label': 'Đóng cài đặt', text: '×', onclick: closePanel })
           )
         ),
@@ -510,7 +491,6 @@
       // Đặt toastBox sau backdrop để thông báo luôn nổi trên modal.
       shadow.append(style, backdrop, toastBox);
       document.body.append(uiHost);
-      syncUiTheme();
     }
     mountNavButton();
     syncLeftSidebar();

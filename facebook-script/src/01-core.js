@@ -43,7 +43,6 @@
     customCss: '',
 
     // Hệ thống
-    uiTheme: 'dark',
     debug: false
   });
 
@@ -92,7 +91,6 @@
     out.volumeGain = Math.min(4, Math.max(1, out.volumeGain));
     out.playbackSpeed = Math.min(3, Math.max(0.5, out.playbackSpeed));
     if (!['800', '900', '1000', '1200', '1400', 'full'].includes(out.feedWidth)) out.feedWidth = '1000';
-    if (out.uiTheme !== 'light' && out.uiTheme !== 'dark') out.uiTheme = 'dark';
     return out;
   }
 

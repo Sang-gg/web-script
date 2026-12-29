@@ -1,5 +1,4 @@
   const PLUS_GRID_DARK = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' fill='none'%3E%3Cpath d='M20 16.5v7M16.5 20h7' stroke='%234D789E' stroke-opacity='0.22' stroke-width='1'/%3E%3C/svg%3E\")";
-  const PLUS_GRID_LIGHT = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' fill='none'%3E%3Cpath d='M20 16.5v7M16.5 20h7' stroke='%23173B60' stroke-opacity='0.11' stroke-width='1'/%3E%3C/svg%3E\")";
 
   const UI_CSS = `
     :host {
@@ -31,32 +30,6 @@
       --success: #43d6a1;
       --grid-bg: ${PLUS_GRID_DARK};
       color: var(--fg);
-    }
-    :host([data-theme="light"]) {
-      /* Light — Kivotos Daylight (anti-glare, WCAG AA) */
-      --bg: #dcebf7;
-      --fg: #173b60;
-      --muted: #3d5670;
-      --primary: #11629e;
-      --primary-fg: #ffffff;
-      --badge-fg: #ffffff;
-      --sidebar: #cde1f2;
-      --sidebar-strong: #bfd7ec;
-      --card: #f0f7fd;
-      --card-strong: #f7fbff;
-      --border: rgba(23, 59, 96, 0.34);
-      --border-strong: rgba(17, 98, 158, 0.48);
-      --card-border: rgba(17, 98, 158, 0.24);
-      --glow: rgba(54, 169, 232, 0.24);
-      --input-bg: #f7fbff;
-      --backdrop: rgba(23, 59, 96, 0.36);
-      --shadow: rgba(23, 59, 96, 0.22);
-      --explosive: #bf2f40;
-      --piercing: #8a5808;
-      --mystic: #11629e;
-      --sonic: #6e3ba8;
-      --success: #166f4a;
-      --grid-bg: ${PLUS_GRID_LIGHT};
     }
     * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--border) var(--sidebar); }
     *::-webkit-scrollbar { width: 8px; height: 8px; }

@@ -13,7 +13,7 @@ Cài [Tampermonkey](https://www.tampermonkey.net/) hoặc [Violentmonkey](https:
 
 | Nền tảng | Script | Phiên bản | Tài liệu | Cài đặt |
 |---|---|---|---|---|
-| **Facebook** | Facebook Advanced | `1.2.10` | [README](facebook-script/README.md) | [Cài đặt](https://raw.githubusercontent.com/Sang-gg/web-script/main/facebook-script/facebook-advanced.user.js) |
+| **Facebook** | Facebook Advanced | `1.2.11` | [README](facebook-script/README.md) | [Cài đặt](https://raw.githubusercontent.com/Sang-gg/web-script/main/facebook-script/facebook-advanced.user.js) |
 | **YouTube** | YouTube Premium | `3.5.0` | [README](youtube-script/README.md) | [Cài đặt](https://raw.githubusercontent.com/Sang-gg/web-script/main/youtube-script/youtube-premium.user.js) |
 | **YouTube** | Ad Skip + SponsorBlock | `2.3.0` | [README](youtube-script/README.md) | [Cài đặt](https://raw.githubusercontent.com/Sang-gg/web-script/main/youtube-script/youtube-adskip-sponsorblock.user.js) |
 | **YouTube** | Trình tải video | `2.0.1` | [README](youtube-script/README.md) | [Cài đặt](https://raw.githubusercontent.com/Sang-gg/web-script/main/youtube-script/youtube-downloader.user.js) |
