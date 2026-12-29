@@ -30,6 +30,7 @@
     cleanLinks: true,
     directLinks: true,
     screenshotMode: false,
+    blockStorySeen: false,
 
     // Giao diện
     amoledDark: false,

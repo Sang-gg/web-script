@@ -19,7 +19,7 @@ Userscript cá nhân làm Facebook desktop dùng đỡ khổ hơn: lọc quảng
 
 | Script | Phiên bản | Làm được gì | Cài đặt |
 |---|---|---|---|
-| **Facebook Advanced** | `1.2.11` | Lọc bảng tin & cột phải, thu gọn thanh trái kiểu YouTube, ẩn/hiện thanh phải, khuếch đại âm lượng, PiP, tự mở tất cả bình luận, làm sạch liên kết, giao diện Blue Archive (Tối) | [Cài đặt](https://raw.githubusercontent.com/Sang-gg/web-script/main/facebook-script/facebook-advanced.user.js) |
+| **Facebook Advanced** | `1.3.2` | Lọc bảng tin & cột phải, thu gọn thanh trái kiểu YouTube, ẩn/hiện thanh phải, khuếch đại âm lượng, PiP, tự mở tất cả bình luận, làm sạch liên kết, giao diện Blue Archive (Tối) | [Cài đặt](https://raw.githubusercontent.com/Sang-gg/web-script/main/facebook-script/facebook-advanced.user.js) |
 
 3. Tải lại trang Facebook (`facebook.com` hoặc `web.facebook.com`).
 
@@ -60,6 +60,7 @@ Userscript cá nhân làm Facebook desktop dùng đỡ khổ hơn: lọc quảng
 - **Làm sạch liên kết theo dõi** (`fbclid`, `utm_*`, `mibextid`, `__cft__`, `__tn__`...).
 - **Mở thẳng liên kết ngoài**: bỏ qua trang trung gian `l.facebook.com/l.php` (chỉ cho phép `http:` / `https:`).
 - **Chế độ chụp màn hình**: làm mờ avatar, tên người, tên nhóm, tên thẻ Tin và lời nhắc soạn bài chứa tên bạn (loại trừ icon game/shortcut).
+- **Chặn "Đã xem" Story**: chặn request `storiesUpdateSeenState` qua `fetch`, `XMLHttpRequest` và `navigator.sendBeacon` kèm phản hồi giả `200 OK` (mặc định tắt; nên tải lại trang sau khi bật).
 
 ### ◐ Giao diện
 - **Chủ đề đen AMOLED** (`#000000` cho dark mode Facebook).

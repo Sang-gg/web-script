@@ -74,6 +74,7 @@
   listeners.add(() => {
     applyPageCss();
     syncLeftSidebar();
+    if (settings.blockStorySeen) installStorySeenBlocker();
     updateGainValue();
     scheduleScan();
   });
@@ -119,5 +120,5 @@
     audioCtx?.close?.().catch(() => {});
   });
 
-  log('Facebook Advanced v1.2.11 đã khởi động.');
+  log('Facebook Advanced v1.3.2 đã khởi động.');
 })();

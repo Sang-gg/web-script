@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Facebook Advanced
 // @namespace    https://www.facebook.com/S.A.C.L.B9F
-// @version      1.2.11
+// @version      1.3.2
 // @description  Chặn quảng cáo/gợi ý/AI rác, khuếch đại âm lượng, PiP, mở rộng bình luận, làm sạch liên kết,...
 // @author       Pan
 // @match        https://www.facebook.com/*
@@ -11,6 +11,7 @@
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_registerMenuCommand
+// @grant        unsafeWindow
 // @updateURL    https://raw.githubusercontent.com/Sang-gg/web-script/main/facebook-script/facebook-advanced.user.js
 // @downloadURL  https://raw.githubusercontent.com/Sang-gg/web-script/main/facebook-script/facebook-advanced.user.js
 // @noframes

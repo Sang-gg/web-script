@@ -74,3 +74,119 @@
   }
   window.addEventListener('click', onLinkClick, true);
   window.addEventListener('auxclick', onLinkClick, true);
+
+  // Chặn gửi trạng thái "Đã xem" Story Facebook qua fetch / XHR / sendBeacon
+  const STORY_SEEN_RE = /stories_?(?:reader_?)?update_?seen_?state/i;
+
+  function isStorySeenRequest(url, body) {
+    const href = typeof url === 'string' ? url : url?.href;
+    if (typeof href === 'string' && STORY_SEEN_RE.test(href)) return true;
+    if (!body) return false;
+    if (typeof body === 'string') return STORY_SEEN_RE.test(body);
+    try {
+      if (typeof body.get === 'function') {
+        const friendly = body.get('fb_api_req_friendly_name');
+        if (friendly != null && STORY_SEEN_RE.test(String(friendly))) return true;
+        if (typeof body.entries === 'function') {
+          for (const [, v] of body.entries()) {
+            if (typeof v === 'string' && STORY_SEEN_RE.test(v)) return true;
+          }
+        }
+        return false;
+      }
+      if (ArrayBuffer.isView(body) || body instanceof ArrayBuffer || Object.prototype.toString.call(body) === '[object ArrayBuffer]') {
+        const bytes = ArrayBuffer.isView(body)
+          ? new Uint8Array(body.buffer, body.byteOffset, Math.min(body.byteLength, 16384))
+          : new Uint8Array(body, 0, Math.min(body.byteLength, 16384));
+        return STORY_SEEN_RE.test(new TextDecoder('utf-8', { fatal: false }).decode(bytes));
+      }
+    } catch { /* ignore unreadable body */ }
+    return false;
+  }
+
+  let storySeenHooked = false;
+  function installStorySeenBlocker() {
+    if (storySeenHooked) return;
+    const page = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+    if (page.__panFbStorySeenHooked) { storySeenHooked = true; return; }
+    page.__panFbStorySeenHooked = true;
+    storySeenHooked = true;
+
+    const mockObj = {
+      data: {
+        stories_update_seen_state: {
+          success: true,
+          __typename: 'StoriesUpdateSeenStateMutationResponse'
+        }
+      }
+    };
+    const mockText = JSON.stringify(mockObj);
+
+    if (typeof page.fetch === 'function') {
+      const origFetch = page.fetch;
+      page.fetch = function (input, init) {
+        if (settings.blockStorySeen) {
+          const url = typeof input === 'string' ? input : input?.url;
+          if (isStorySeenRequest(url, init?.body)) {
+            log('Đã chặn "Đã xem" Story (fetch):', url);
+            const Res = typeof page.Response === 'function' ? page.Response : Response;
+            return Promise.resolve(new Res(mockText, {
+              status: 200,
+              statusText: 'OK',
+              headers: { 'Content-Type': 'application/json; charset=utf-8' }
+            }));
+          }
+        }
+        return origFetch.apply(page, arguments);
+      };
+    }
+
+    if (typeof page.XMLHttpRequest === 'function' && page.XMLHttpRequest.prototype) {
+      const proto = page.XMLHttpRequest.prototype;
+      const origOpen = proto.open;
+      const origSend = proto.send;
+      const reqMeta = new WeakMap();
+
+      proto.open = function (method, url) {
+        reqMeta.set(this, { method, url });
+        return origOpen.apply(this, arguments);
+      };
+
+      proto.send = function (body) {
+        const meta = reqMeta.get(this);
+        if (settings.blockStorySeen && meta && isStorySeenRequest(meta.url, body)) {
+          log('Đã chặn "Đã xem" Story (XHR):', meta.url);
+          const respVal = this.responseType === 'json' ? mockObj : mockText;
+          Object.defineProperty(this, 'readyState', { value: 4, configurable: true });
+          Object.defineProperty(this, 'status', { value: 200, configurable: true });
+          Object.defineProperty(this, 'statusText', { value: 'OK', configurable: true });
+          Object.defineProperty(this, 'response', { value: respVal, configurable: true });
+          if (this.responseType === '' || this.responseType === 'text') {
+            Object.defineProperty(this, 'responseText', { value: mockText, configurable: true });
+          }
+          this.getResponseHeader = (name) => /^content-type$/i.test(String(name)) ? 'application/json; charset=utf-8' : null;
+          this.getAllResponseHeaders = () => 'content-type: application/json; charset=utf-8\r\n';
+          const Ev = typeof page.Event === 'function' ? page.Event : Event;
+          setTimeout(() => {
+            for (const name of ['readystatechange', 'load', 'loadend']) {
+              try { this.dispatchEvent(new Ev(name)); } catch { /* ignore */ }
+            }
+          }, 0);
+          return;
+        }
+        return origSend.apply(this, arguments);
+      };
+    }
+
+    if (page.navigator && typeof page.navigator.sendBeacon === 'function') {
+      const origBeacon = page.navigator.sendBeacon;
+      page.navigator.sendBeacon = function (url, data) {
+        if (settings.blockStorySeen && isStorySeenRequest(url, data)) {
+          log('Đã chặn "Đã xem" Story (sendBeacon):', url);
+          return true;
+        }
+        return origBeacon.apply(page.navigator, arguments);
+      };
+    }
+  }
+  if (settings.blockStorySeen) installStorySeenBlocker();

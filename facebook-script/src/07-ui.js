@@ -286,7 +286,13 @@
         el('div', { class: 'section-title', text: 'Liên kết & Bảo mật' }),
         toggleCard('cleanLinks', 'Làm sạch liên kết theo dõi', 'Xóa fbclid, utm_*, __cft__, __tn__... khi click liên kết.'),
         toggleCard('directLinks', 'Mở thẳng liên kết ngoài', 'Bỏ qua trang trung gian l.facebook.com/l.php.'),
-        toggleCard('screenshotMode', 'Chế độ chụp màn hình', 'Làm mờ tên, ảnh đại diện và tên nhóm để chia sẻ an toàn.')
+        toggleCard('screenshotMode', 'Chế độ chụp màn hình', 'Làm mờ tên, ảnh đại diện và tên nhóm để chia sẻ an toàn.'),
+        toggleCard('blockStorySeen', 'Chặn "Đã xem" Story', 'Chặn gửi trạng thái đã xem Story Facebook qua fetch/XHR/sendBeacon (mặc định tắt; nên tải lại trang sau khi bật).', (on) => {
+          if (on) {
+            installStorySeenBlocker();
+            showToast('Đã bật chặn "Đã xem" Story (nên tải lại trang nếu vừa mở Story).');
+          }
+        })
       ];
     }
 
@@ -354,7 +360,7 @@
           el('button', {
             type: 'button', class: 'btn', text: 'Xuất cấu hình (.json)',
             onclick: () => {
-              const blob = new Blob([JSON.stringify({ app: 'Facebook Advanced', author: 'Pan', version: '1.2.11', settings }, null, 2)], { type: 'application/json' });
+              const blob = new Blob([JSON.stringify({ app: 'Facebook Advanced', author: 'Pan', version: '1.3.2', settings }, null, 2)], { type: 'application/json' });
               const a = el('a', { href: URL.createObjectURL(blob), download: `facebook-advanced-pan-${new Date().toISOString().slice(0, 10)}.json` });
               a.click();
               setTimeout(() => URL.revokeObjectURL(a.href), 1500);
@@ -471,7 +477,7 @@
           el('div', { class: 'brand' },
             el('div', { class: 'brand-row' },
               el('h1', { id: 'pan-fb-adv-title', text: 'Facebook Advanced' }),
-              el('span', { class: 'os-tag', text: 'v1.2.11' })
+              el('span', { class: 'os-tag', text: 'v1.3.2' })
             ),
             el('div', { class: 'subtitle', text: 'https://github.com/Sang-gg/web-script' })
           ),

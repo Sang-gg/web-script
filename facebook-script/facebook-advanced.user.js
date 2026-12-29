@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Facebook Advanced
 // @namespace    https://www.facebook.com/S.A.C.L.B9F
-// @version      1.2.11
+// @version      1.3.2
 // @description  Chặn quảng cáo/gợi ý/AI rác, khuếch đại âm lượng, PiP, mở rộng bình luận, làm sạch liên kết,...
 // @author       Pan
 // @match        https://www.facebook.com/*
@@ -11,6 +11,7 @@
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_registerMenuCommand
+// @grant        unsafeWindow
 // @updateURL    https://raw.githubusercontent.com/Sang-gg/web-script/main/facebook-script/facebook-advanced.user.js
 // @downloadURL  https://raw.githubusercontent.com/Sang-gg/web-script/main/facebook-script/facebook-advanced.user.js
 // @noframes
@@ -56,6 +57,7 @@
     cleanLinks: true,
     directLinks: true,
     screenshotMode: false,
+    blockStorySeen: false,
 
     // Giao diện
     amoledDark: false,
@@ -1019,6 +1021,122 @@
   window.addEventListener('click', onLinkClick, true);
   window.addEventListener('auxclick', onLinkClick, true);
 
+  // Chặn gửi trạng thái "Đã xem" Story Facebook qua fetch / XHR / sendBeacon
+  const STORY_SEEN_RE = /stories_?(?:reader_?)?update_?seen_?state/i;
+
+  function isStorySeenRequest(url, body) {
+    const href = typeof url === 'string' ? url : url?.href;
+    if (typeof href === 'string' && STORY_SEEN_RE.test(href)) return true;
+    if (!body) return false;
+    if (typeof body === 'string') return STORY_SEEN_RE.test(body);
+    try {
+      if (typeof body.get === 'function') {
+        const friendly = body.get('fb_api_req_friendly_name');
+        if (friendly != null && STORY_SEEN_RE.test(String(friendly))) return true;
+        if (typeof body.entries === 'function') {
+          for (const [, v] of body.entries()) {
+            if (typeof v === 'string' && STORY_SEEN_RE.test(v)) return true;
+          }
+        }
+        return false;
+      }
+      if (ArrayBuffer.isView(body) || body instanceof ArrayBuffer || Object.prototype.toString.call(body) === '[object ArrayBuffer]') {
+        const bytes = ArrayBuffer.isView(body)
+          ? new Uint8Array(body.buffer, body.byteOffset, Math.min(body.byteLength, 16384))
+          : new Uint8Array(body, 0, Math.min(body.byteLength, 16384));
+        return STORY_SEEN_RE.test(new TextDecoder('utf-8', { fatal: false }).decode(bytes));
+      }
+    } catch { /* ignore unreadable body */ }
+    return false;
+  }
+
+  let storySeenHooked = false;
+  function installStorySeenBlocker() {
+    if (storySeenHooked) return;
+    const page = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+    if (page.__panFbStorySeenHooked) { storySeenHooked = true; return; }
+    page.__panFbStorySeenHooked = true;
+    storySeenHooked = true;
+
+    const mockObj = {
+      data: {
+        stories_update_seen_state: {
+          success: true,
+          __typename: 'StoriesUpdateSeenStateMutationResponse'
+        }
+      }
+    };
+    const mockText = JSON.stringify(mockObj);
+
+    if (typeof page.fetch === 'function') {
+      const origFetch = page.fetch;
+      page.fetch = function (input, init) {
+        if (settings.blockStorySeen) {
+          const url = typeof input === 'string' ? input : input?.url;
+          if (isStorySeenRequest(url, init?.body)) {
+            log('Đã chặn "Đã xem" Story (fetch):', url);
+            const Res = typeof page.Response === 'function' ? page.Response : Response;
+            return Promise.resolve(new Res(mockText, {
+              status: 200,
+              statusText: 'OK',
+              headers: { 'Content-Type': 'application/json; charset=utf-8' }
+            }));
+          }
+        }
+        return origFetch.apply(page, arguments);
+      };
+    }
+
+    if (typeof page.XMLHttpRequest === 'function' && page.XMLHttpRequest.prototype) {
+      const proto = page.XMLHttpRequest.prototype;
+      const origOpen = proto.open;
+      const origSend = proto.send;
+      const reqMeta = new WeakMap();
+
+      proto.open = function (method, url) {
+        reqMeta.set(this, { method, url });
+        return origOpen.apply(this, arguments);
+      };
+
+      proto.send = function (body) {
+        const meta = reqMeta.get(this);
+        if (settings.blockStorySeen && meta && isStorySeenRequest(meta.url, body)) {
+          log('Đã chặn "Đã xem" Story (XHR):', meta.url);
+          const respVal = this.responseType === 'json' ? mockObj : mockText;
+          Object.defineProperty(this, 'readyState', { value: 4, configurable: true });
+          Object.defineProperty(this, 'status', { value: 200, configurable: true });
+          Object.defineProperty(this, 'statusText', { value: 'OK', configurable: true });
+          Object.defineProperty(this, 'response', { value: respVal, configurable: true });
+          if (this.responseType === '' || this.responseType === 'text') {
+            Object.defineProperty(this, 'responseText', { value: mockText, configurable: true });
+          }
+          this.getResponseHeader = (name) => /^content-type$/i.test(String(name)) ? 'application/json; charset=utf-8' : null;
+          this.getAllResponseHeaders = () => 'content-type: application/json; charset=utf-8\r\n';
+          const Ev = typeof page.Event === 'function' ? page.Event : Event;
+          setTimeout(() => {
+            for (const name of ['readystatechange', 'load', 'loadend']) {
+              try { this.dispatchEvent(new Ev(name)); } catch { /* ignore */ }
+            }
+          }, 0);
+          return;
+        }
+        return origSend.apply(this, arguments);
+      };
+    }
+
+    if (page.navigator && typeof page.navigator.sendBeacon === 'function') {
+      const origBeacon = page.navigator.sendBeacon;
+      page.navigator.sendBeacon = function (url, data) {
+        if (settings.blockStorySeen && isStorySeenRequest(url, data)) {
+          log('Đã chặn "Đã xem" Story (sendBeacon):', url);
+          return true;
+        }
+        return origBeacon.apply(page.navigator, arguments);
+      };
+    }
+  }
+  if (settings.blockStorySeen) installStorySeenBlocker();
+
   const PLUS_GRID_DARK = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' fill='none'%3E%3Cpath d='M20 16.5v7M16.5 20h7' stroke='%234D789E' stroke-opacity='0.22' stroke-width='1'/%3E%3C/svg%3E\")";
 
   const UI_CSS = `
@@ -1766,7 +1884,13 @@
         el('div', { class: 'section-title', text: 'Liên kết & Bảo mật' }),
         toggleCard('cleanLinks', 'Làm sạch liên kết theo dõi', 'Xóa fbclid, utm_*, __cft__, __tn__... khi click liên kết.'),
         toggleCard('directLinks', 'Mở thẳng liên kết ngoài', 'Bỏ qua trang trung gian l.facebook.com/l.php.'),
-        toggleCard('screenshotMode', 'Chế độ chụp màn hình', 'Làm mờ tên, ảnh đại diện và tên nhóm để chia sẻ an toàn.')
+        toggleCard('screenshotMode', 'Chế độ chụp màn hình', 'Làm mờ tên, ảnh đại diện và tên nhóm để chia sẻ an toàn.'),
+        toggleCard('blockStorySeen', 'Chặn "Đã xem" Story', 'Chặn gửi trạng thái đã xem Story Facebook qua fetch/XHR/sendBeacon (mặc định tắt; nên tải lại trang sau khi bật).', (on) => {
+          if (on) {
+            installStorySeenBlocker();
+            showToast('Đã bật chặn "Đã xem" Story (nên tải lại trang nếu vừa mở Story).');
+          }
+        })
       ];
     }
 
@@ -1834,7 +1958,7 @@
           el('button', {
             type: 'button', class: 'btn', text: 'Xuất cấu hình (.json)',
             onclick: () => {
-              const blob = new Blob([JSON.stringify({ app: 'Facebook Advanced', author: 'Pan', version: '1.2.11', settings }, null, 2)], { type: 'application/json' });
+              const blob = new Blob([JSON.stringify({ app: 'Facebook Advanced', author: 'Pan', version: '1.3.2', settings }, null, 2)], { type: 'application/json' });
               const a = el('a', { href: URL.createObjectURL(blob), download: `facebook-advanced-pan-${new Date().toISOString().slice(0, 10)}.json` });
               a.click();
               setTimeout(() => URL.revokeObjectURL(a.href), 1500);
@@ -1951,7 +2075,7 @@
           el('div', { class: 'brand' },
             el('div', { class: 'brand-row' },
               el('h1', { id: 'pan-fb-adv-title', text: 'Facebook Advanced' }),
-              el('span', { class: 'os-tag', text: 'v1.2.11' })
+              el('span', { class: 'os-tag', text: 'v1.3.2' })
             ),
             el('div', { class: 'subtitle', text: 'https://github.com/Sang-gg/web-script' })
           ),
@@ -2052,6 +2176,7 @@
   listeners.add(() => {
     applyPageCss();
     syncLeftSidebar();
+    if (settings.blockStorySeen) installStorySeenBlocker();
     updateGainValue();
     scheduleScan();
   });
@@ -2097,5 +2222,5 @@
     audioCtx?.close?.().catch(() => {});
   });
 
-  log('Facebook Advanced v1.2.11 đã khởi động.');
+  log('Facebook Advanced v1.3.2 đã khởi động.');
 })();
