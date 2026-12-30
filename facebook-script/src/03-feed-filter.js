@@ -11,6 +11,14 @@
   const expandedButtons = new WeakSet();
   let compiledKeywords = [];
   let keywordsCache = null;
+  let widerApplied = false;
+  let activeDotsApplied = false;
+  let screenshotBlurApplied = false;
+
+  function hideElement(node, reason) {
+    node.setAttribute('data-pan-hidden', reason);
+    stats[reason] = (stats[reason] || 0) + 1;
+  }
 
   function getCompiledKeywords() {
     if (keywordsCache === settings.keywords) return compiledKeywords;
@@ -121,8 +129,12 @@
   function classifyPost(post) {
     if (settings.hideSponsored && hasExactBadge(post, SPONSORED_LABELS)) return 'sponsored';
 
+    const kws = getCompiledKeywords();
+    const needText = settings.hidePymk || settings.hideReelsRow || settings.hideSuggested || settings.hideAiPosts || kws.length > 0;
+    if (!needText) return null;
+
+    // Tránh đọc innerText (gây layout reflow) khi mọi bộ lọc văn bản đều đang tắt.
     const rawText = (post.innerText || '').replace(/\u2060/g, '');
-    // Loại bỏ dòng "Facebook" giả mà Facebook chèn để làm lệch topSlice
     const topSlice = rawText
       .split(/\r?\n/)
       .filter((line) => line.trim().toLowerCase() !== 'facebook')
@@ -138,7 +150,6 @@
     if (settings.hideSuggested && SUGGESTED_LABELS.some((l) => topSlice.includes(l))) return 'suggested';
     if (settings.hideAiPosts && AI_LABELS.some((l) => topSlice.includes(l))) return 'ai';
 
-    const kws = getCompiledKeywords();
     if (kws.length) {
       const fullText = rawText.toLowerCase();
       for (const kw of kws) {
@@ -149,6 +160,7 @@
   }
 
   function scanFeed() {
+    let statsDirty = false;
     const posts = document.querySelectorAll('[aria-posinset], [role="feed"] > div');
     for (const post of posts) {
       if (post.hasAttribute('data-pan-hidden') || post.closest('[data-pan-hidden]')) continue;
@@ -160,10 +172,9 @@
       if (!inspectedPosts.has(post)) {
         const reason = classifyPost(post);
         if (reason) {
-          post.setAttribute('data-pan-hidden', reason);
-          stats[reason] = (stats[reason] || 0) + 1;
+          hideElement(post, reason);
           inspectedPosts.add(post);
-          updateBadge();
+          statsDirty = true;
           continue;
         }
         // Thử lại khi Facebook hydrate muộn aria-labelledby / <svg><use>.
@@ -199,36 +210,43 @@
       }
     }
 
-    scanRightRail();
+    if (scanRightRail()) statsDirty = true;
     if (settings.widerFeed && isHomePage()) applyWiderFeed();
     else clearWiderFeed();
     scanActiveDots();
     scanScreenshotExtras();
-    updateStatsView();
+    if (statsDirty) {
+      updateBadge();
+      updateStatsView();
+    }
   }
 
   function scanRightRail() {
-    if (!settings.hideSponsored) return;
+    if (!settings.hideSponsored) return false;
+    let changed = false;
     for (const col of document.querySelectorAll('[role="complementary"]')) {
       for (const sec of col.querySelectorAll('section')) {
         if (sec.hasAttribute('data-pan-hidden') || sec.closest('[data-pan-hidden]')) continue;
         const heading = sec.querySelector('h2, h3, h4, [role="heading"]');
         const txt = normalizeLabel(heading?.innerText || heading?.textContent);
         if (txt && SPONSORED_LABELS.some((l) => txt === l)) {
-          sec.setAttribute('data-pan-hidden', 'sponsored');
-          stats.sponsored = (stats.sponsored || 0) + 1;
-          updateBadge();
+          hideElement(sec, 'sponsored');
+          changed = true;
         }
       }
     }
+    return changed;
   }
 
   const ACTIVE_DOT_LABELS = ['chỉ báo trạng thái online', 'online status indicator', 'đang hoạt động', 'active now'];
   function scanActiveDots() {
     if (!settings.hideActiveDots) {
+      if (!activeDotsApplied) return;
       document.querySelectorAll('[data-pan-active-dot]').forEach((n) => n.removeAttribute('data-pan-active-dot'));
+      activeDotsApplied = false;
       return;
     }
+    activeDotsApplied = true;
     for (const dot of document.querySelectorAll('span[data-visualcompletion="ignore"], div[data-visualcompletion="ignore"]')) {
       if (dot.hasAttribute('data-pan-active-dot') || dot.closest?.('[data-pan-active-dot]')) continue;
       if (dot.querySelector('a, img, video, [role="link"], span[data-visualcompletion="ignore"], div[data-visualcompletion="ignore"]')) continue;
@@ -247,9 +265,12 @@
 
   function scanScreenshotExtras() {
     if (!settings.screenshotMode) {
+      if (!screenshotBlurApplied) return;
       document.querySelectorAll('[data-pan-blur]').forEach((n) => n.removeAttribute('data-pan-blur'));
+      screenshotBlurApplied = false;
       return;
     }
+    screenshotBlurApplied = true;
     // Làm mờ lời nhắc soạn bài chứa tên người dùng (vd: "Sang ơi, bạn đang nghĩ gì thế?")
     for (const btn of document.querySelectorAll('[role="main"] [role="button"]')) {
       if (btn.hasAttribute('data-pan-blur')) continue;
@@ -261,9 +282,11 @@
   }
 
   function clearWiderFeed() {
+    if (!widerApplied) return;
     document.querySelectorAll('[data-pan-wide]').forEach((n) => n.removeAttribute('data-pan-wide'));
     document.querySelectorAll('[data-pan-wide-fill]').forEach((n) => n.removeAttribute('data-pan-wide-fill'));
     document.querySelectorAll('[data-pan-folded]').forEach((n) => n.removeAttribute('data-pan-folded'));
+    widerApplied = false;
   }
 
   function applyWiderFeed() {
@@ -276,6 +299,7 @@
       list = list.parentElement;
     }
     if (!list || list === main) return;
+    widerApplied = true;
     for (let block = list.parentElement; block && block !== main; block = block.parentElement) {
       block.setAttribute('data-pan-wide', '');
       if (getComputedStyle(block).display === 'block') {
@@ -302,5 +326,6 @@
     postAttempts = new WeakMap();
     for (const k of Object.keys(stats)) stats[k] = 0;
     updateBadge();
+    updateStatsView();
     scheduleScan();
   }

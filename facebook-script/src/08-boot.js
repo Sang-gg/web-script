@@ -8,13 +8,6 @@
       closePanel();
       return;
     }
-    // Alt+Shift+A mở/đóng bảng cài đặt
-    if (ev.altKey && ev.shiftKey && ev.key?.toLowerCase() === 'a') {
-      ev.preventDefault();
-      if (backdrop?.classList.contains('open')) closePanel();
-      else openPanel();
-      return;
-    }
     const target = ev.composedPath?.()[0] ?? document.activeElement;
     if (backdrop?.classList.contains('open') || isEditable(target) || ev.ctrlKey || ev.altKey || ev.metaKey || ev.isComposing) return;
 
@@ -120,5 +113,5 @@
     audioCtx?.close?.().catch(() => {});
   });
 
-  log('Facebook Advanced v1.3.2 đã khởi động.');
+  log(tr(`Facebook Advanced v${VERSION} đã khởi động.`, `Facebook Advanced v${VERSION} started.`));
 })();

@@ -1,8 +1,9 @@
 // ==UserScript==
 // @name         Facebook Advanced
-// @namespace    https://www.facebook.com/S.A.C.L.B9F
-// @version      1.3.2
-// @description  Chặn quảng cáo/gợi ý/AI rác, khuếch đại âm lượng, PiP, mở rộng bình luận, làm sạch liên kết,...
+// @namespace    https://github.com/Sang-gg
+// @version      1.3.3
+// @description     Chặn quảng cáo/gợi ý/AI rác, khuếch đại âm lượng, PiP, mở rộng bình luận, làm sạch liên kết,...
+// @description:en  Block ads/suggested/AI posts, boost volume, PiP, auto-expand comments, clean links, and more.
 // @author       Pan
 // @match        https://www.facebook.com/*
 // @match        https://web.facebook.com/*
@@ -24,3 +25,5 @@
   const INSTANCE = Symbol.for('panx.fb-advanced');
   if (window[INSTANCE]) return;
   window[INSTANCE] = true;
+
+  const VERSION = '1.3.3';

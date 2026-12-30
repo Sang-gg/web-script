@@ -153,7 +153,8 @@
   }
 
   function applyPageCss() {
-    styleTag.textContent = buildPageCss();
+    const css = buildPageCss();
+    if (styleTag.textContent !== css) styleTag.textContent = css;
     if (!styleTag.isConnected) (document.head || document.documentElement)?.append(styleTag);
   }
 

@@ -44,6 +44,7 @@
     customCss: '',
 
     // Hệ thống
+    lang: 'auto',
     debug: false
   });
 
@@ -92,6 +93,7 @@
     out.volumeGain = Math.min(4, Math.max(1, out.volumeGain));
     out.playbackSpeed = Math.min(3, Math.max(0.5, out.playbackSpeed));
     if (!['800', '900', '1000', '1200', '1400', 'full'].includes(out.feedWidth)) out.feedWidth = '1000';
+    if (!['auto', 'vi', 'en'].includes(out.lang)) out.lang = 'auto';
     return out;
   }
 
@@ -102,6 +104,14 @@
 
   const log = (...args) => settings.debug && console.log('[FB-Adv]', ...args);
 
+  function getLang() {
+    if (settings.lang === 'vi' || settings.lang === 'en') return settings.lang;
+    const docLang = (document.documentElement?.lang || navigator.language || 'vi').toLowerCase();
+    return docLang.startsWith('vi') ? 'vi' : 'en';
+  }
+
+  const tr = (vi, en) => (getLang() === 'en' ? en : vi);
+
   function saveSettings(patch) {
     const next = normalizeSettings({ ...settings, ...patch });
     Object.assign(settings, next);
@@ -111,12 +121,7 @@
     }
   }
 
-  const TRACKING_PARAMS = [
-    'fbclid', 'mibextid', 'ref', 'ref_src', 'ref_url',
-    '__cft__', '__tn__', '__eep__', '__xts__', 'paipv', 'eav',
-    'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content',
-    'gclid', 'dclid', 'mc_cid', 'mc_eid', 'igshid', 'si'
-  ];
+  const TRACKING_PARAM_RE = /^(?:fbclid|mibextid|ref|ref_src|ref_url|__cft__|__tn__|__eep__|__xts__|paipv|eav|utm_source|utm_medium|utm_campaign|utm_term|utm_content|gclid|dclid|mc_cid|mc_eid|igshid|si)(?:\[|$)/;
 
   function unwrapFacebookLink(rawHref, base = location.href) {
     try {
@@ -137,7 +142,7 @@
       if (!/^https?:$/i.test(u.protocol)) return rawHref;
       let changed = false;
       for (const param of [...u.searchParams.keys()]) {
-        if (TRACKING_PARAMS.some((t) => param === t || param.startsWith(t + '['))) {
+        if (TRACKING_PARAM_RE.test(param)) {
           u.searchParams.delete(param);
           changed = true;
         }
@@ -249,6 +254,16 @@
       svgEl('polygon', { points: '48,4 78,4 70,20 40,20', fill: '#D89B2B' }),
       svgEl('polygon', { points: '86,4 116,4 108,20 78,20', fill: '#36A9E8' }),
       svgEl('polygon', { points: '124,4 154,4 146,20 116,20', fill: '#8D58C9' })
+    );
+    return svg;
+  }
+
+  function hamburgerSvg() {
+    const svg = svgEl('svg', { viewBox: '0 0 24 24', width: 22, height: 22, fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'aria-hidden': 'true' });
+    svg.append(
+      svgEl('line', { x1: 4, y1: 7, x2: 20, y2: 7 }),
+      svgEl('line', { x1: 4, y1: 12, x2: 20, y2: 12 }),
+      svgEl('line', { x1: 4, y1: 17, x2: 20, y2: 17 })
     );
     return svg;
   }

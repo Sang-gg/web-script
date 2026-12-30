@@ -19,7 +19,7 @@ Userscript cá nhân làm Facebook desktop dùng đỡ khổ hơn: lọc quảng
 
 | Script | Phiên bản | Làm được gì | Cài đặt |
 |---|---|---|---|
-| **Facebook Advanced** | `1.3.2` | Lọc bảng tin & cột phải, thu gọn thanh trái kiểu YouTube, ẩn/hiện thanh phải, khuếch đại âm lượng, PiP, tự mở tất cả bình luận, làm sạch liên kết, giao diện Blue Archive (Tối) | [Cài đặt](https://raw.githubusercontent.com/Sang-gg/web-script/main/facebook-script/facebook-advanced.user.js) |
+| **Facebook Advanced** | `1.3.3` | Lọc bảng tin & cột phải, thu gọn thanh trái kiểu YouTube, ẩn/hiện thanh phải, khuếch đại âm lượng, PiP, tự mở tất cả bình luận, làm sạch liên kết, giao diện Blue Archive (Tối), song ngữ VI/EN | [Cài đặt](https://raw.githubusercontent.com/Sang-gg/web-script/main/facebook-script/facebook-advanced.user.js) |
 
 3. Tải lại trang Facebook (`facebook.com` hoặc `web.facebook.com`).
 
@@ -30,8 +30,7 @@ Userscript cá nhân làm Facebook desktop dùng đỡ khổ hơn: lọc quảng
 
 ## Mở bảng cài đặt & Phím tắt
 
-- Bấm **nút icon Halo** ở góc trên bên phải thanh topbar (cạnh Menu / Messenger / Thông báo / Tài khoản), kèm badge đỏ hồng kiểu MomoTalk hiện số mục đã ẩn trong phiên.
-- Phím tắt mở/đóng nhanh: **`Alt + Shift + A`** (`Esc` để đóng).
+- Bấm **nút icon Halo** ở góc trên bên phải thanh topbar (cạnh Menu / Messenger / Thông báo / Tài khoản), kèm badge đỏ hồng kiểu MomoTalk hiện số mục đã ẩn trong phiên (`Esc` để đóng).
 - Nhấn giữ **logo Facebook** ~0.5 giây.
 - Menu tiện ích: **◈ Mở Facebook Advanced (Pan)**.
 - Phím tắt video: **`Q`** bật/tắt PiP; **`,`** / **`.`** tua lùi/tiến từng khung hình khi video đang tạm dừng; **giữ chuột** >300ms ở vùng trống trên Reels để tua 2x.
@@ -73,6 +72,7 @@ Userscript cá nhân làm Facebook desktop dùng đỡ khổ hơn: lọc quảng
 
 ### ≡ Hệ thống
 - **Thống kê phiên hiện tại**: số quảng cáo, gợi ý, PYMK, dải Reels, bài AI và từ khóa đã ẩn.
+- **Ngôn ngữ giao diện (`Auto` / `Tiếng Việt` / `English`)**: tự động theo ngôn ngữ Facebook hoặc trình duyệt, có thể đổi thủ công trong mục **Thống kê**.
 - **Xuất / Nhập cấu hình (`.json`)**, **Quét lại bảng tin**, **Đặt lại mặc định**, **Log debug `[FB-Adv]`** trong Console.
 
 ---
@@ -92,7 +92,7 @@ node build.mjs
 ## Câu hỏi thường gặp
 
 **Script không chạy hoặc nút Halo không hiện?**
-Kiểm tra tiện ích đã bật, script ở trạng thái *enabled*, đúng phiên bản mới nhất trên Tampermonkey và đã tải lại Facebook. Nếu màn hình quá hẹp không hiện nút Messenger trên topbar, vẫn mở bảng được bằng **`Alt + Shift + A`** hoặc nhấn giữ logo Facebook.
+Kiểm tra tiện ích đã bật, script ở trạng thái *enabled*, đúng phiên bản mới nhất trên Tampermonkey và đã tải lại Facebook. Nếu màn hình quá hẹp không hiện nút Messenger trên topbar, vẫn mở bảng được bằng cách nhấn giữ logo Facebook hoặc menu Tampermonkey.
 
 **Vẫn còn lọt quảng cáo sau khi Facebook cập nhật?**
 Khả năng cao Facebook vừa đổi cách ẩn nhãn `"Được tài trợ"` hoặc cấu trúc cột phải. Mở [Issue](https://github.com/Sang-gg/web-script/issues) ghi rõ phiên bản script, trình duyệt, trình quản lý userscript và vị trí bị lọt (bảng tin giữa hay cột phải). Tôi xem khi có thời gian.

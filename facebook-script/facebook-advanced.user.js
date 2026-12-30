@@ -1,8 +1,9 @@
 // ==UserScript==
 // @name         Facebook Advanced
-// @namespace    https://www.facebook.com/S.A.C.L.B9F
-// @version      1.3.2
-// @description  Chặn quảng cáo/gợi ý/AI rác, khuếch đại âm lượng, PiP, mở rộng bình luận, làm sạch liên kết,...
+// @namespace    https://github.com/Sang-gg
+// @version      1.3.3
+// @description     Chặn quảng cáo/gợi ý/AI rác, khuếch đại âm lượng, PiP, mở rộng bình luận, làm sạch liên kết,...
+// @description:en  Block ads/suggested/AI posts, boost volume, PiP, auto-expand comments, clean links, and more.
 // @author       Pan
 // @match        https://www.facebook.com/*
 // @match        https://web.facebook.com/*
@@ -24,6 +25,8 @@
   const INSTANCE = Symbol.for('panx.fb-advanced');
   if (window[INSTANCE]) return;
   window[INSTANCE] = true;
+
+  const VERSION = '1.3.3';
 
   const STORE_KEY = 'pan.fbAdvanced.settings.v1';
 
@@ -71,6 +74,7 @@
     customCss: '',
 
     // Hệ thống
+    lang: 'auto',
     debug: false
   });
 
@@ -119,6 +123,7 @@
     out.volumeGain = Math.min(4, Math.max(1, out.volumeGain));
     out.playbackSpeed = Math.min(3, Math.max(0.5, out.playbackSpeed));
     if (!['800', '900', '1000', '1200', '1400', 'full'].includes(out.feedWidth)) out.feedWidth = '1000';
+    if (!['auto', 'vi', 'en'].includes(out.lang)) out.lang = 'auto';
     return out;
   }
 
@@ -129,6 +134,14 @@
 
   const log = (...args) => settings.debug && console.log('[FB-Adv]', ...args);
 
+  function getLang() {
+    if (settings.lang === 'vi' || settings.lang === 'en') return settings.lang;
+    const docLang = (document.documentElement?.lang || navigator.language || 'vi').toLowerCase();
+    return docLang.startsWith('vi') ? 'vi' : 'en';
+  }
+
+  const tr = (vi, en) => (getLang() === 'en' ? en : vi);
+
   function saveSettings(patch) {
     const next = normalizeSettings({ ...settings, ...patch });
     Object.assign(settings, next);
@@ -138,12 +151,7 @@
     }
   }
 
-  const TRACKING_PARAMS = [
-    'fbclid', 'mibextid', 'ref', 'ref_src', 'ref_url',
-    '__cft__', '__tn__', '__eep__', '__xts__', 'paipv', 'eav',
-    'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content',
-    'gclid', 'dclid', 'mc_cid', 'mc_eid', 'igshid', 'si'
-  ];
+  const TRACKING_PARAM_RE = /^(?:fbclid|mibextid|ref|ref_src|ref_url|__cft__|__tn__|__eep__|__xts__|paipv|eav|utm_source|utm_medium|utm_campaign|utm_term|utm_content|gclid|dclid|mc_cid|mc_eid|igshid|si)(?:\[|$)/;
 
   function unwrapFacebookLink(rawHref, base = location.href) {
     try {
@@ -164,7 +172,7 @@
       if (!/^https?:$/i.test(u.protocol)) return rawHref;
       let changed = false;
       for (const param of [...u.searchParams.keys()]) {
-        if (TRACKING_PARAMS.some((t) => param === t || param.startsWith(t + '['))) {
+        if (TRACKING_PARAM_RE.test(param)) {
           u.searchParams.delete(param);
           changed = true;
         }
@@ -276,6 +284,16 @@
       svgEl('polygon', { points: '48,4 78,4 70,20 40,20', fill: '#D89B2B' }),
       svgEl('polygon', { points: '86,4 116,4 108,20 78,20', fill: '#36A9E8' }),
       svgEl('polygon', { points: '124,4 154,4 146,20 116,20', fill: '#8D58C9' })
+    );
+    return svg;
+  }
+
+  function hamburgerSvg() {
+    const svg = svgEl('svg', { viewBox: '0 0 24 24', width: 22, height: 22, fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'aria-hidden': 'true' });
+    svg.append(
+      svgEl('line', { x1: 4, y1: 7, x2: 20, y2: 7 }),
+      svgEl('line', { x1: 4, y1: 12, x2: 20, y2: 12 }),
+      svgEl('line', { x1: 4, y1: 17, x2: 20, y2: 17 })
     );
     return svg;
   }
@@ -435,7 +453,8 @@
   }
 
   function applyPageCss() {
-    styleTag.textContent = buildPageCss();
+    const css = buildPageCss();
+    if (styleTag.textContent !== css) styleTag.textContent = css;
     if (!styleTag.isConnected) (document.head || document.documentElement)?.append(styleTag);
   }
 
@@ -454,6 +473,14 @@
   const expandedButtons = new WeakSet();
   let compiledKeywords = [];
   let keywordsCache = null;
+  let widerApplied = false;
+  let activeDotsApplied = false;
+  let screenshotBlurApplied = false;
+
+  function hideElement(node, reason) {
+    node.setAttribute('data-pan-hidden', reason);
+    stats[reason] = (stats[reason] || 0) + 1;
+  }
 
   function getCompiledKeywords() {
     if (keywordsCache === settings.keywords) return compiledKeywords;
@@ -564,8 +591,12 @@
   function classifyPost(post) {
     if (settings.hideSponsored && hasExactBadge(post, SPONSORED_LABELS)) return 'sponsored';
 
+    const kws = getCompiledKeywords();
+    const needText = settings.hidePymk || settings.hideReelsRow || settings.hideSuggested || settings.hideAiPosts || kws.length > 0;
+    if (!needText) return null;
+
+    // Tránh đọc innerText (gây layout reflow) khi mọi bộ lọc văn bản đều đang tắt.
     const rawText = (post.innerText || '').replace(/\u2060/g, '');
-    // Loại bỏ dòng "Facebook" giả mà Facebook chèn để làm lệch topSlice
     const topSlice = rawText
       .split(/\r?\n/)
       .filter((line) => line.trim().toLowerCase() !== 'facebook')
@@ -581,7 +612,6 @@
     if (settings.hideSuggested && SUGGESTED_LABELS.some((l) => topSlice.includes(l))) return 'suggested';
     if (settings.hideAiPosts && AI_LABELS.some((l) => topSlice.includes(l))) return 'ai';
 
-    const kws = getCompiledKeywords();
     if (kws.length) {
       const fullText = rawText.toLowerCase();
       for (const kw of kws) {
@@ -592,6 +622,7 @@
   }
 
   function scanFeed() {
+    let statsDirty = false;
     const posts = document.querySelectorAll('[aria-posinset], [role="feed"] > div');
     for (const post of posts) {
       if (post.hasAttribute('data-pan-hidden') || post.closest('[data-pan-hidden]')) continue;
@@ -603,10 +634,9 @@
       if (!inspectedPosts.has(post)) {
         const reason = classifyPost(post);
         if (reason) {
-          post.setAttribute('data-pan-hidden', reason);
-          stats[reason] = (stats[reason] || 0) + 1;
+          hideElement(post, reason);
           inspectedPosts.add(post);
-          updateBadge();
+          statsDirty = true;
           continue;
         }
         // Thử lại khi Facebook hydrate muộn aria-labelledby / <svg><use>.
@@ -642,36 +672,43 @@
       }
     }
 
-    scanRightRail();
+    if (scanRightRail()) statsDirty = true;
     if (settings.widerFeed && isHomePage()) applyWiderFeed();
     else clearWiderFeed();
     scanActiveDots();
     scanScreenshotExtras();
-    updateStatsView();
+    if (statsDirty) {
+      updateBadge();
+      updateStatsView();
+    }
   }
 
   function scanRightRail() {
-    if (!settings.hideSponsored) return;
+    if (!settings.hideSponsored) return false;
+    let changed = false;
     for (const col of document.querySelectorAll('[role="complementary"]')) {
       for (const sec of col.querySelectorAll('section')) {
         if (sec.hasAttribute('data-pan-hidden') || sec.closest('[data-pan-hidden]')) continue;
         const heading = sec.querySelector('h2, h3, h4, [role="heading"]');
         const txt = normalizeLabel(heading?.innerText || heading?.textContent);
         if (txt && SPONSORED_LABELS.some((l) => txt === l)) {
-          sec.setAttribute('data-pan-hidden', 'sponsored');
-          stats.sponsored = (stats.sponsored || 0) + 1;
-          updateBadge();
+          hideElement(sec, 'sponsored');
+          changed = true;
         }
       }
     }
+    return changed;
   }
 
   const ACTIVE_DOT_LABELS = ['chỉ báo trạng thái online', 'online status indicator', 'đang hoạt động', 'active now'];
   function scanActiveDots() {
     if (!settings.hideActiveDots) {
+      if (!activeDotsApplied) return;
       document.querySelectorAll('[data-pan-active-dot]').forEach((n) => n.removeAttribute('data-pan-active-dot'));
+      activeDotsApplied = false;
       return;
     }
+    activeDotsApplied = true;
     for (const dot of document.querySelectorAll('span[data-visualcompletion="ignore"], div[data-visualcompletion="ignore"]')) {
       if (dot.hasAttribute('data-pan-active-dot') || dot.closest?.('[data-pan-active-dot]')) continue;
       if (dot.querySelector('a, img, video, [role="link"], span[data-visualcompletion="ignore"], div[data-visualcompletion="ignore"]')) continue;
@@ -690,9 +727,12 @@
 
   function scanScreenshotExtras() {
     if (!settings.screenshotMode) {
+      if (!screenshotBlurApplied) return;
       document.querySelectorAll('[data-pan-blur]').forEach((n) => n.removeAttribute('data-pan-blur'));
+      screenshotBlurApplied = false;
       return;
     }
+    screenshotBlurApplied = true;
     // Làm mờ lời nhắc soạn bài chứa tên người dùng (vd: "Sang ơi, bạn đang nghĩ gì thế?")
     for (const btn of document.querySelectorAll('[role="main"] [role="button"]')) {
       if (btn.hasAttribute('data-pan-blur')) continue;
@@ -704,9 +744,11 @@
   }
 
   function clearWiderFeed() {
+    if (!widerApplied) return;
     document.querySelectorAll('[data-pan-wide]').forEach((n) => n.removeAttribute('data-pan-wide'));
     document.querySelectorAll('[data-pan-wide-fill]').forEach((n) => n.removeAttribute('data-pan-wide-fill'));
     document.querySelectorAll('[data-pan-folded]').forEach((n) => n.removeAttribute('data-pan-folded'));
+    widerApplied = false;
   }
 
   function applyWiderFeed() {
@@ -719,6 +761,7 @@
       list = list.parentElement;
     }
     if (!list || list === main) return;
+    widerApplied = true;
     for (let block = list.parentElement; block && block !== main; block = block.parentElement) {
       block.setAttribute('data-pan-wide', '');
       if (getComputedStyle(block).display === 'block') {
@@ -745,6 +788,7 @@
     postAttempts = new WeakMap();
     for (const k of Object.keys(stats)) stats[k] = 0;
     updateBadge();
+    updateStatsView();
     scheduleScan();
   }
 
@@ -754,6 +798,7 @@
   const hookedVideos = new WeakSet();
   const hookedStreams = new WeakSet();
   const pipPauseBackup = new WeakMap();
+  const holdState = { active: false, timer: 0, video: null, prevRate: 1 };
 
   const isMediaStream = (obj) => typeof MediaStream !== 'undefined' && obj instanceof MediaStream;
   const isMediaSourceOrBlob = (obj) => Boolean(obj) && (
@@ -869,7 +914,7 @@
   async function togglePiP() {
     try {
       if (!document.pictureInPictureEnabled) {
-        showToast('Trình duyệt không hỗ trợ PiP.');
+        showToast(tr('Trình duyệt không hỗ trợ PiP.', 'Browser does not support PiP.'));
         return;
       }
       if (document.pictureInPictureElement) {
@@ -878,14 +923,14 @@
       }
       const video = findActiveVideo();
       if (!video) {
-        showToast('Không tìm thấy video đang hiển thị.');
+        showToast(tr('Không tìm thấy video đang hiển thị.', 'No visible video found.'));
         return;
       }
       if (video.disablePictureInPicture) video.disablePictureInPicture = false;
       if (video.paused) await video.play().catch(() => {});
       await video.requestPictureInPicture();
     } catch (err) {
-      showToast('Không bật được PiP: ' + (err?.name || 'lỗi'));
+      showToast(tr('Không bật được PiP: ', 'Could not enable PiP: ') + (err?.name || tr('lỗi', 'error')));
     }
   }
 
@@ -910,7 +955,6 @@
   }, true);
 
   // Giữ chuột trên Reels để tua 2x
-  const holdState = { active: false, timer: 0, video: null, prevRate: 1 };
   function clearHold() {
     clearTimeout(holdState.timer);
     if (holdState.active && holdState.video) {
@@ -936,7 +980,7 @@
       holdState.video = v;
       holdState.prevRate = v.playbackRate;
       v.playbackRate = 2;
-      showToast('Đang phát 2x');
+      showToast(tr('Đang phát 2x', 'Playing at 2x'));
     }, 300);
   }, { capture: true, passive: true });
   window.addEventListener('pointerup', clearHold, { capture: true, passive: true });
@@ -944,6 +988,8 @@
   window.addEventListener('blur', clearHold);
   window.addEventListener('contextmenu', clearHold, true);
 
+  const COMMENT_TRIGGERS = ['most relevant', 'phù hợp nhất', 'top comments', 'bình luận hàng đầu'];
+  const COMMENT_TARGETS = ['all comments', 'tất cả bình luận'];
   const commentHandled = new WeakSet();
   const commentAttempts = new WeakMap();
   let commentRunning = false;
@@ -951,8 +997,6 @@
   async function runAllComments() {
     if (!settings.allComments || commentRunning || document.hidden) return;
     if ([...document.querySelectorAll('[role="menu"]')].some((m) => m.getClientRects().length > 0)) return;
-    const triggers = ['most relevant', 'phù hợp nhất', 'top comments', 'bình luận hàng đầu'];
-    const targets = ['all comments', 'tất cả bình luận'];
     commentRunning = true;
     try {
       for (const btn of document.querySelectorAll('[role="button"], button')) {
@@ -960,7 +1004,7 @@
         if (commentHandled.has(btn) || (commentAttempts.get(btn) ?? 0) >= 2) continue;
         if (btn.closest('[data-pan-hidden], [role="navigation"], [role="banner"]')) continue;
         const txt = normalizeLabel(btn.textContent);
-        if (!txt || txt.length > 50 || !triggers.some((t) => txt === t)) continue;
+        if (!txt || txt.length > 50 || !COMMENT_TRIGGERS.some((t) => txt === t)) continue;
         if (!btn.getClientRects().length) continue;
 
         const existingMenus = new Set(document.querySelectorAll('[role="menu"], [role="listbox"]'));
@@ -979,7 +1023,7 @@
         for (const root of newMenus) {
           for (const item of root.querySelectorAll('[role^="menuitem"], [role="option"]')) {
             const t = normalizeLabel(item.textContent);
-            if (t && targets.some((x) => t.startsWith(x)) && item.getClientRects().length && t.length < bestLen) {
+            if (t && COMMENT_TARGETS.some((x) => t.startsWith(x)) && item.getClientRects().length && t.length < bestLen) {
               picked = item;
               bestLen = t.length;
             }
@@ -1149,7 +1193,6 @@
       --muted: #9cb8d4;
       --primary: #53d4f5;
       --primary-fg: #10243a;
-      --badge-fg: #10243a;
       --sidebar: #0d1829;
       --sidebar-strong: #09111f;
       --card: #192c46;
@@ -1525,14 +1568,6 @@
     }
   `;
 
-  const TABS = [
-    { id: 'feed', icon: '◈', label: 'Bảng tin' },
-    { id: 'video', icon: '▸', label: 'Video & Âm' },
-    { id: 'privacy', icon: '◇', label: 'Riêng tư' },
-    { id: 'appearance', icon: '◐', label: 'Giao diện' },
-    { id: 'system', icon: '≡', label: 'Thống kê' }
-  ];
-
   const NAV_BTN_CSS = `
     :host { all: initial; display: flex; align-items: center; height: 56px; }
     .nav-btn {
@@ -1605,10 +1640,34 @@
   let contentBox = null;
   let navBox = null;
   let fabBadge = null;
+  let navBtn = null;
+  let searchInput = null;
+  let closeBtn = null;
+  let ftrHint = null;
   let toastBox = null;
   let toastTimer = 0;
+  let leftSidebarActive = false;
   let activeTab = 'feed';
   let searchQuery = '';
+
+  const TABS = [
+    { id: 'feed', icon: '◈', label: { vi: 'Bảng tin', en: 'Feed' } },
+    { id: 'video', icon: '▸', label: { vi: 'Video & Âm', en: 'Video & Audio' } },
+    { id: 'privacy', icon: '◇', label: { vi: 'Riêng tư', en: 'Privacy' } },
+    { id: 'appearance', icon: '◐', label: { vi: 'Giao diện', en: 'Appearance' } },
+    { id: 'system', icon: '≡', label: { vi: 'Thống kê', en: 'System' } }
+  ];
+
+  const STAT_ITEMS = [
+    ['sponsored', 't-explosive', 'Quảng cáo', 'Sponsored'],
+    ['suggested', 't-piercing', 'Gợi ý', 'Suggested'],
+    ['pymk', 't-mystic', 'Gợi ý kết bạn', 'PYMK'],
+    ['reels', 't-mystic', 'Dải Reels', 'Reels row'],
+    ['ai', 't-sonic', 'Bài AI', 'AI posts'],
+    ['keyword', 't-success', 'Từ khóa', 'Keywords']
+  ];
+
+  const FEED_WIDTHS = ['800', '900', '1000', '1200', '1400'];
 
   function findTopNavContainer() {
     const messengerBtn = document.querySelector('[role="banner"] [role="button"][aria-label*="Messenger" i]');
@@ -1627,15 +1686,14 @@
       navSlot.style.cssText = 'display:flex;align-items:center;height:56px;margin-right:8px;flex:0 0 auto;';
       const navShadow = navSlot.attachShadow({ mode: 'open' });
       fabBadge = el('span', { class: 'nav-badge', style: 'display:none', text: '0' });
-      const navBtn = el('button', {
+      navBtn = el('button', {
         type: 'button',
         class: 'nav-btn',
         title: 'Facebook Advanced',
-        'aria-label': 'Mở cài đặt Facebook Advanced',
+        'aria-label': tr('Mở cài đặt Facebook Advanced', 'Open Facebook Advanced settings'),
         onclick: (ev) => {
           ev.stopPropagation();
-          if (backdrop?.classList.contains('open')) closePanel();
-          else openPanel();
+          togglePanel();
         }
       }, haloSvg(26), fabBadge);
       navShadow.append(el('style', { text: NAV_BTN_CSS }), navBtn);
@@ -1644,21 +1702,12 @@
     updateBadge();
   }
 
-  function hamburgerSvg() {
-    const svg = svgEl('svg', { viewBox: '0 0 24 24', width: 22, height: 22, fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'aria-hidden': 'true' });
-    svg.append(
-      svgEl('line', { x1: 4, y1: 7, x2: 20, y2: 7 }),
-      svgEl('line', { x1: 4, y1: 12, x2: 20, y2: 12 }),
-      svgEl('line', { x1: 4, y1: 17, x2: 20, y2: 17 })
-    );
-    return svg;
-  }
-
   function findLeftSidebar() {
     return document.querySelector('[role="navigation"][aria-label="Lối tắt" i], [role="navigation"][aria-label="Shortcuts" i]');
   }
 
   function clearLeftSidebarUi() {
+    if (!leftSidebarActive && !leftToggleSlot) return;
     document.querySelectorAll('[data-pan-header-shifted]').forEach((n) => n.removeAttribute('data-pan-header-shifted'));
     document.querySelectorAll('[data-pan-left-collapsed]').forEach((n) => n.removeAttribute('data-pan-left-collapsed'));
     document.querySelectorAll('[data-pan-left-sidebar]').forEach((n) => n.removeAttribute('data-pan-left-sidebar'));
@@ -1667,6 +1716,7 @@
       n.removeAttribute('data-pan-left-title');
     });
     if (leftToggleSlot) leftToggleSlot.style.display = 'none';
+    leftSidebarActive = false;
   }
 
   function syncLeftSidebar() {
@@ -1707,6 +1757,7 @@
     }
     if (!leftToggleSlot.isConnected) document.body?.append(leftToggleSlot);
     leftToggleSlot.style.display = 'flex';
+    leftSidebarActive = true;
 
     const collapsed = Boolean(settings.leftSidebarCollapsed);
     leftNav.setAttribute('data-pan-left-sidebar', '');
@@ -1714,7 +1765,9 @@
     else leftNav.removeAttribute('data-pan-left-collapsed');
 
     if (leftToggleBtn) {
-      const label = collapsed ? 'Mở rộng thanh bên trái' : 'Thu gọn thanh bên trái';
+      const label = collapsed
+        ? tr('Mở rộng thanh bên trái', 'Expand left sidebar')
+        : tr('Thu gọn thanh bên trái', 'Collapse left sidebar');
       leftToggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
       leftToggleBtn.setAttribute('aria-label', label);
       leftToggleBtn.setAttribute('title', label);
@@ -1753,6 +1806,18 @@
     fabBadge.style.display = n > 0 ? 'inline-block' : 'none';
   }
 
+  const section = (vi, en) => el('div', { class: 'section-title', text: tr(vi, en) });
+
+  function settingCard(title, desc, control, col = false, searchText = `${title} ${desc}`) {
+    return el('div', { class: col ? 'card col' : 'card', dataset: { search: searchText.toLowerCase() } },
+      el('div', { class: 'meta' },
+        el('div', { class: 'title', text: title }),
+        el('div', { class: 'desc', text: desc })
+      ),
+      control
+    );
+  }
+
   function toggleCard(key, title, desc, onChange) {
     const id = `pan-fb-adv-${key}`;
     const input = el('input', {
@@ -1766,30 +1831,21 @@
         onChange?.(input.checked);
       }
     });
-    return el('div', { class: 'card', dataset: { search: `${title} ${desc}`.toLowerCase() } },
-      el('div', { class: 'meta' },
-        el('div', { class: 'title', text: title }),
-        el('div', { class: 'desc', text: desc })
-      ),
-      el('label', { class: 'switch' }, input, el('span', { class: 'slider' }))
-    );
+    return settingCard(title, desc, el('label', { class: 'switch' }, input, el('span', { class: 'slider' })));
   }
 
-  function selectCard(key, title, desc, choices) {
+  function selectCard(key, title, desc, choices, onChange) {
     const id = `pan-fb-adv-${key}`;
     const sel = el('select', {
       id,
       name: id,
       'aria-label': title,
-      onchange: () => saveSettings({ [key]: sel.value })
+      onchange: () => {
+        saveSettings({ [key]: sel.value });
+        onChange?.(sel.value);
+      }
     }, choices.map((c) => el('option', { value: c.value, selected: settings[key] === c.value, text: c.label })));
-    return el('div', { class: 'card', dataset: { search: `${title} ${desc}`.toLowerCase() } },
-      el('div', { class: 'meta' },
-        el('div', { class: 'title', text: title }),
-        el('div', { class: 'desc', text: desc })
-      ),
-      sel
-    );
+    return settingCard(title, desc, sel);
   }
 
   function rangeCard(key, title, desc, min, max, step, fmt) {
@@ -1806,185 +1862,251 @@
         saveSettings({ [key]: val });
       }
     });
-    return el('div', { class: 'card', dataset: { search: `${title} ${desc}`.toLowerCase() } },
-      el('div', { class: 'meta' },
-        el('div', { class: 'title', text: title }),
-        el('div', { class: 'desc', text: desc })
-      ),
-      el('div', { class: 'row' }, slider, readout)
-    );
+    return settingCard(title, desc, el('div', { class: 'row' }, slider, readout));
   }
 
-  function buildTabNodes(tabId) {
-    if (tabId === 'feed') {
-      return [
-        el('div', { class: 'section-title', text: 'Dọn rác Bảng tin' }),
-        toggleCard('hideSponsored', 'Ẩn bài viết Được tài trợ', 'Phát hiện và ẩn quảng cáo theo nhãn song ngữ Việt/Anh.', () => resetHiddenPosts()),
-        toggleCard('hideSuggested', 'Ẩn bài viết Gợi ý cho bạn', 'Ẩn các bài Facebook tự chèn từ trang/nhóm chưa theo dõi.', () => resetHiddenPosts()),
-        toggleCard('hidePymk', 'Ẩn Những người bạn có thể biết', 'Loại bỏ khung gợi ý kết bạn giữa Bảng tin.', () => resetHiddenPosts()),
-        toggleCard('hideReelsRow', 'Ẩn hàng Reels trên Bảng tin', 'Giấu các dải Reels xen giữa bài viết.', () => resetHiddenPosts()),
-        toggleCard('hideStories', 'Ẩn thanh Tin (Stories)', 'Ẩn hàng Tin ở đầu Trang chủ.'),
-        toggleCard('hideAiPosts', 'Ẩn bài viết gắn nhãn AI', 'Ẩn bài có nhãn "Được tạo bằng AI" / "AI info".', () => resetHiddenPosts()),
-        toggleCard('autoExpandPosts', 'Tự động mở "Xem thêm" bài viết dài', 'Tự bấm mở rộng nội dung bài khi cuộn tới.'),
-        el('div', { class: 'section-title', text: 'Lọc tùy chỉnh & Độ rộng' }),
-        el('div', { class: 'card col', dataset: { search: 'từ khóa regex chặn bài viết' } },
-          el('div', { class: 'meta' },
-            el('div', { class: 'title', text: 'Ẩn theo từ khóa / regex (mỗi dòng 1 mục)' }),
-            el('div', { class: 'desc', text: 'Dòng bắt đầu bằng # là ghi chú. Hỗ trợ regex dạng re:/pattern/i.' })
-          ),
-          el('textarea', {
-            id: 'pan-fb-adv-keywords',
-            name: 'pan-fb-adv-keywords',
-            'aria-label': 'Danh sách từ khóa hoặc regex cần ẩn',
-            placeholder: 'ví dụ:\nbán đất\nre:/tuyển ctv|việc nhẹ/i',
-            value: settings.keywords,
-            onchange: (ev) => { saveSettings({ keywords: ev.target.value }); resetHiddenPosts(); }
-          })
-        ),
-        toggleCard('widerFeed', 'Mở rộng Bảng tin Trang chủ', 'Cho phép cột bài viết rộng hơn trên màn hình lớn.'),
-        selectCard('feedWidth', 'Chiều rộng Bảng tin', 'Áp dụng khi bật "Mở rộng Bảng tin Trang chủ".', [
-          { value: '800', label: '800 px' },
-          { value: '900', label: '900 px' },
-          { value: '1000', label: '1000 px' },
-          { value: '1200', label: '1200 px' },
-          { value: '1400', label: '1400 px' },
-          { value: 'full', label: 'Toàn màn hình' }
+  function textareaCard(key, id, title, desc, ariaLabel, placeholder, searchText, onChange) {
+    return settingCard(title, desc, el('textarea', {
+      id,
+      name: id,
+      'aria-label': ariaLabel,
+      placeholder,
+      value: settings[key],
+      onchange: (ev) => onChange(ev.target.value)
+    }), true, searchText);
+  }
+
+  const TAB_BUILDERS = {
+    feed: () => [
+      section('Dọn rác Bảng tin', 'Clean up Feed'),
+      toggleCard('hideSponsored',
+        tr('Ẩn bài viết Được tài trợ', 'Hide Sponsored posts'),
+        tr('Phát hiện và ẩn quảng cáo theo nhãn song ngữ Việt/Anh.', 'Detect and hide ads using Vietnamese/English labels.'),
+        () => resetHiddenPosts()),
+      toggleCard('hideSuggested',
+        tr('Ẩn bài viết Gợi ý cho bạn', 'Hide Suggested posts'),
+        tr('Ẩn các bài Facebook tự chèn từ trang/nhóm chưa theo dõi.', 'Hide posts inserted from unfollowed pages/groups.'),
+        () => resetHiddenPosts()),
+      toggleCard('hidePymk',
+        tr('Ẩn Những người bạn có thể biết', 'Hide People You May Know'),
+        tr('Loại bỏ khung gợi ý kết bạn giữa Bảng tin.', 'Remove friend suggestion cards from the Feed.'),
+        () => resetHiddenPosts()),
+      toggleCard('hideReelsRow',
+        tr('Ẩn hàng Reels trên Bảng tin', 'Hide Reels row in Feed'),
+        tr('Giấu các dải Reels xen giữa bài viết.', 'Hide Reels shelves between posts.'),
+        () => resetHiddenPosts()),
+      toggleCard('hideStories',
+        tr('Ẩn thanh Tin (Stories)', 'Hide Stories bar'),
+        tr('Ẩn hàng Tin ở đầu Trang chủ.', 'Hide the Stories row at the top of Home.')),
+      toggleCard('hideAiPosts',
+        tr('Ẩn bài viết gắn nhãn AI', 'Hide AI-labeled posts'),
+        tr('Ẩn bài có nhãn "Được tạo bằng AI" / "AI info".', 'Hide posts labeled "AI info" / "Made with AI".'),
+        () => resetHiddenPosts()),
+      toggleCard('autoExpandPosts',
+        tr('Tự động mở "Xem thêm" bài viết dài', 'Auto-expand long posts'),
+        tr('Tự bấm mở rộng nội dung bài khi cuộn tới.', 'Automatically click "See more" as you scroll.')),
+      section('Lọc tùy chỉnh & Độ rộng', 'Custom Filter & Width'),
+      textareaCard('keywords', 'pan-fb-adv-keywords',
+        tr('Ẩn theo từ khóa / regex (mỗi dòng 1 mục)', 'Hide by keyword / regex (one per line)'),
+        tr('Dòng bắt đầu bằng # là ghi chú. Hỗ trợ regex dạng re:/pattern/i.', 'Lines starting with # are comments. Supports regex like re:/pattern/i.'),
+        tr('Danh sách từ khóa hoặc regex cần ẩn', 'List of keywords or regex to hide'),
+        tr('ví dụ:\nbán đất\nre:/tuyển ctv|việc nhẹ/i', 'example:\ncrypto\nre:/giveaway|spam/i'),
+        'từ khóa regex chặn bài viết keyword filter',
+        (val) => { saveSettings({ keywords: val }); resetHiddenPosts(); }),
+      toggleCard('widerFeed',
+        tr('Mở rộng Bảng tin Trang chủ', 'Wider Home Feed'),
+        tr('Cho phép cột bài viết rộng hơn trên màn hình lớn.', 'Allow the post column to expand on large screens.')),
+      selectCard('feedWidth',
+        tr('Chiều rộng Bảng tin', 'Feed width'),
+        tr('Áp dụng khi bật "Mở rộng Bảng tin Trang chủ".', 'Applies when "Wider Home Feed" is enabled.'),
+        [
+          ...FEED_WIDTHS.map((w) => ({ value: w, label: `${w} px` })),
+          { value: 'full', label: tr('Toàn màn hình', 'Full width') }
         ])
-      ];
-    }
+    ],
 
-    if (tabId === 'video') {
-      return [
-        el('div', { class: 'section-title', text: 'Âm thanh (MediaSourceHandle Ready)' }),
-        toggleCard('volumeBoost', 'Khuếch đại âm lượng vượt 100%', 'Dùng Web Audio + limiter chống méo, hỗ trợ srcObject/MediaSourceHandle.', (on) => {
-          if (on) {
-            const c = ensureAudioContext();
-            if (c && c.state !== 'running') c.resume().catch(() => {});
-          }
-          updateGainValue();
-          scanVideos();
-        }),
-        rangeCard('volumeGain', 'Hệ số khuếch đại', 'Độ lớn trước limiter (khuyến nghị 1.5x – 2.5x).', 1, 4, 0.1, (v) => `${v.toFixed(1)}x`),
-        el('div', { class: 'section-title', text: 'Điều khiển phát video' }),
-        toggleCard('keepSpeed', 'Cố định tốc độ phát video', 'Áp dụng mức tốc độ dưới đây cho mọi video trên trang.', () => scanVideos()),
-        rangeCard('playbackSpeed', 'Tốc độ phát', 'Chỉnh từ 0.5x đến 3.0x.', 0.5, 3, 0.25, (v) => `${v.toFixed(2).replace(/\.00$/, '.0')}x`),
-        toggleCard('holdReel2x', 'Giữ chuột trên Reels để tua 2x', 'Nhấn giữ >300ms ở vùng trống trên Reels để tăng tốc.'),
-        toggleCard('enablePiP', 'Bật PiP bằng phím Q', 'Nhấn Q để bật/tắt cửa sổ nổi và chặn tự tạm dừng khi cuộn đi.'),
-        toggleCard('pauseOffscreen', 'Tự dừng video khi cuộn qua', 'Tạm dừng video khi khuất hẳn khỏi màn hình.'),
-        toggleCard('keepControls', 'Luôn hiện thanh điều khiển video', 'Ngăn thanh tua mờ đi khi rời chuột.'),
-        toggleCard('frameStepKeys', 'Tua từng khung hình bằng phím , và .', 'Khi video đang tạm dừng, nhấn , (lùi) hoặc . (tiến) ~1/30 giây.')
-      ];
-    }
-
-    if (tabId === 'privacy') {
-      return [
-        el('div', { class: 'section-title', text: 'Bình luận' }),
-        toggleCard('allComments', 'Tự chọn "Tất cả bình luận"', 'Tự chuyển từ "Phù hợp nhất" / "Bình luận hàng đầu" (chỉ có trên bài Facebook hiện nút sắp xếp).', () => runAllComments()),
-        toggleCard('autoExpandReplies', 'Tự mở phản hồi thu gọn', 'Tự bấm "Xem X phản hồi", "Xem tất cả X phản hồi", "... đã trả lời · X phản hồi".'),
-        el('div', { class: 'section-title', text: 'Liên kết & Bảo mật' }),
-        toggleCard('cleanLinks', 'Làm sạch liên kết theo dõi', 'Xóa fbclid, utm_*, __cft__, __tn__... khi click liên kết.'),
-        toggleCard('directLinks', 'Mở thẳng liên kết ngoài', 'Bỏ qua trang trung gian l.facebook.com/l.php.'),
-        toggleCard('screenshotMode', 'Chế độ chụp màn hình', 'Làm mờ tên, ảnh đại diện và tên nhóm để chia sẻ an toàn.'),
-        toggleCard('blockStorySeen', 'Chặn "Đã xem" Story', 'Chặn gửi trạng thái đã xem Story Facebook qua fetch/XHR/sendBeacon (mặc định tắt; nên tải lại trang sau khi bật).', (on) => {
-          if (on) {
-            installStorySeenBlocker();
-            showToast('Đã bật chặn "Đã xem" Story (nên tải lại trang nếu vừa mở Story).');
-          }
-        })
-      ];
-    }
-
-    if (tabId === 'appearance') {
-      return [
-        el('div', { class: 'section-title', text: 'Phong cách & Hiển thị' }),
-        toggleCard('amoledDark', 'Chủ đề đen AMOLED', 'Đổi nền xám tối của Facebook dark mode sang đen tuyền #000.'),
-        toggleCard('hideActiveDots', 'Ẩn chấm xanh hoạt động', 'Ẩn trạng thái online trên avatar bạn bè.'),
-        toggleCard('hideTabBadges', 'Ẩn chấm số đỏ trên tab', 'Giảm gây xao nhãng trên thanh điều hướng.'),
-        toggleCard('noTransitions', 'Tắt hiệu ứng chuyển cảnh', 'Menu và hộp thoại mở tức thì, nhẹ máy hơn.'),
-        toggleCard('hideMetaPromos', 'Ẩn lối tắt Meta AI / quảng cáo', 'Ẩn liên kết meta.ai, ad_center, business trên thanh bên.'),
-        toggleCard('collapsibleLeftSidebar', 'Thu gọn thanh trái', 'Thêm nút ≡ cạnh logo Facebook để thu/mở thanh bên trái thành dải icon.', () => syncLeftSidebar()),
-        toggleCard('hideRightSidebar', 'Ẩn thanh bên phải', 'Ẩn cột bên phải (#right_rail_container) ở Trang chủ và bài viết đang mở, không ẩn khung bình luận Reels/Ảnh.'),
-        el('div', { class: 'card col', dataset: { search: 'css tùy chỉnh style' } },
-          el('div', { class: 'meta' },
-            el('div', { class: 'title', text: 'CSS tùy chỉnh' }),
-            el('div', { class: 'desc', text: 'Áp dụng trực tiếp lên Facebook sau mọi quy tắc có sẵn.' })
-          ),
-          el('textarea', {
-            id: 'pan-fb-adv-custom-css',
-            name: 'pan-fb-adv-custom-css',
-            'aria-label': 'CSS tùy chỉnh',
-            placeholder: '/* Ví dụ: bo góc mềm hơn */\n[aria-posinset] { border-radius: 14px; }',
-            value: settings.customCss,
-            onchange: (ev) => saveSettings({ customCss: ev.target.value })
-          })
-        )
-      ];
-    }
-
-    // system tab
-    const fileInput = el('input', {
-      type: 'file', accept: 'application/json,.json', style: 'display:none',
-      onchange: async () => {
-        const f = fileInput.files?.[0];
-        if (!f) return;
-        try {
-          const parsed = JSON.parse(await f.text());
-          const data = parsed?.settings ?? parsed;
-          saveSettings(data);
-          renderTab();
-          resetHiddenPosts();
-          showToast('Đã nhập cấu hình thành công!');
-        } catch {
-          showToast('Tệp cấu hình không hợp lệ.');
+    video: () => [
+      section('Âm thanh (MediaSourceHandle Ready)', 'Audio (MediaSourceHandle Ready)'),
+      toggleCard('volumeBoost',
+        tr('Khuếch đại âm lượng vượt 100%', 'Boost volume above 100%'),
+        tr('Dùng Web Audio + limiter chống méo, hỗ trợ srcObject/MediaSourceHandle.', 'Uses Web Audio + limiter to prevent clipping, supports srcObject/MediaSourceHandle.'), (on) => {
+        if (on) {
+          const c = ensureAudioContext();
+          if (c && c.state !== 'running') c.resume().catch(() => {});
         }
-        fileInput.value = '';
-      }
-    });
+        updateGainValue();
+        scanVideos();
+      }),
+      rangeCard('volumeGain',
+        tr('Hệ số khuếch đại', 'Boost gain'),
+        tr('Độ lớn trước limiter (khuyến nghị 1.5x – 2.5x).', 'Pre-limiter gain (recommended 1.5x – 2.5x).'),
+        1, 4, 0.1, (v) => `${v.toFixed(1)}x`),
+      section('Điều khiển phát video', 'Video Playback Controls'),
+      toggleCard('keepSpeed',
+        tr('Cố định tốc độ phát video', 'Lock video playback speed'),
+        tr('Áp dụng mức tốc độ dưới đây cho mọi video trên trang.', 'Apply the speed below to every video on the page.'),
+        () => scanVideos()),
+      rangeCard('playbackSpeed',
+        tr('Tốc độ phát', 'Playback speed'),
+        tr('Chỉnh từ 0.5x đến 3.0x.', 'Adjust from 0.5x to 3.0x.'),
+        0.5, 3, 0.25, (v) => `${v.toFixed(2).replace(/\.00$/, '.0')}x`),
+      toggleCard('holdReel2x',
+        tr('Giữ chuột trên Reels để tua 2x', 'Hold on Reels for 2x speed'),
+        tr('Nhấn giữ >300ms ở vùng trống trên Reels để tăng tốc.', 'Press and hold >300ms on an empty area of a Reel to speed up.')),
+      toggleCard('enablePiP',
+        tr('Bật PiP bằng phím Q', 'Toggle PiP with Q'),
+        tr('Nhấn Q để bật/tắt cửa sổ nổi và chặn tự tạm dừng khi cuộn đi.', 'Press Q to toggle Picture-in-Picture and block auto-pause on scroll.')),
+      toggleCard('pauseOffscreen',
+        tr('Tự dừng video khi cuộn qua', 'Pause offscreen videos'),
+        tr('Tạm dừng video khi khuất hẳn khỏi màn hình.', 'Pause videos when they scroll completely out of view.')),
+      toggleCard('keepControls',
+        tr('Luôn hiện thanh điều khiển video', 'Always show video controls'),
+        tr('Ngăn thanh tua mờ đi khi rời chuột.', 'Keep the seek bar visible when moving the pointer away.')),
+      toggleCard('frameStepKeys',
+        tr('Tua từng khung hình bằng phím , và .', 'Step frames with , and . keys'),
+        tr('Khi video đang tạm dừng, nhấn , (lùi) hoặc . (tiến) ~1/30 giây.', 'When paused, press , (back) or . (forward) by ~1/30s.'))
+    ],
 
-    return [
-      el('div', { class: 'section-title', text: 'Thống kê phiên hiện tại' }),
-      el('div', { class: 'stat-grid' },
-        el('div', { class: 'stat-box t-explosive', dataset: { stat: 'sponsored' } }, el('div', { class: 'stat-num', text: String(stats.sponsored) }), el('div', { class: 'stat-lbl', text: 'Quảng cáo' })),
-        el('div', { class: 'stat-box t-piercing', dataset: { stat: 'suggested' } }, el('div', { class: 'stat-num', text: String(stats.suggested) }), el('div', { class: 'stat-lbl', text: 'Gợi ý' })),
-        el('div', { class: 'stat-box t-mystic', dataset: { stat: 'pymk' } }, el('div', { class: 'stat-num', text: String(stats.pymk) }), el('div', { class: 'stat-lbl', text: 'Gợi ý kết bạn' })),
-        el('div', { class: 'stat-box t-mystic', dataset: { stat: 'reels' } }, el('div', { class: 'stat-num', text: String(stats.reels) }), el('div', { class: 'stat-lbl', text: 'Dải Reels' })),
-        el('div', { class: 'stat-box t-sonic', dataset: { stat: 'ai' } }, el('div', { class: 'stat-num', text: String(stats.ai) }), el('div', { class: 'stat-lbl', text: 'Bài AI' })),
-        el('div', { class: 'stat-box t-success', dataset: { stat: 'keyword' } }, el('div', { class: 'stat-num', text: String(stats.keyword) }), el('div', { class: 'stat-lbl', text: 'Từ khóa' }))
-      ),
-      el('div', { class: 'section-title', text: 'Sao lưu & Khôi phục' }),
-      el('div', { class: 'card col' },
-        el('div', { class: 'desc', text: 'Phím tắt mở nhanh: Alt + Shift + A hoặc giữ logo Facebook 0.5 giây.' }),
-        el('div', { class: 'row' },
-          el('button', {
-            type: 'button', class: 'btn', text: 'Xuất cấu hình (.json)',
-            onclick: () => {
-              const blob = new Blob([JSON.stringify({ app: 'Facebook Advanced', author: 'Pan', version: '1.3.2', settings }, null, 2)], { type: 'application/json' });
-              const a = el('a', { href: URL.createObjectURL(blob), download: `facebook-advanced-pan-${new Date().toISOString().slice(0, 10)}.json` });
-              a.click();
-              setTimeout(() => URL.revokeObjectURL(a.href), 1500);
-              showToast('Đã tải tệp cấu hình!');
-            }
-          }),
-          el('button', { type: 'button', class: 'btn alt', text: 'Nhập cấu hình', onclick: () => fileInput.click() }),
-          el('button', {
-            type: 'button', class: 'btn ghost', text: 'Quét lại bảng tin',
-            onclick: () => { resetHiddenPosts(); showToast('Đã quét lại bảng tin.'); }
-          }),
-          el('button', {
-            type: 'button', class: 'btn ghost', text: 'Đặt lại mặc định',
-            onclick: () => {
-              saveSettings({ ...DEFAULT_SETTINGS });
-              resetHiddenPosts();
-              renderTab();
-              showToast('Đã đặt lại cài đặt mặc định.');
-            }
-          }),
-          fileInput
-        )
-      ),
-      toggleCard('debug', 'Bật log debug trong Console', 'In thông tin chi tiết với tiền tố [FB-Adv].')
-    ];
-  }
+    privacy: () => [
+      section('Bình luận', 'Comments'),
+      toggleCard('allComments',
+        tr('Tự chọn "Tất cả bình luận"', 'Auto-select "All comments"'),
+        tr('Tự chuyển từ "Phù hợp nhất" / "Bình luận hàng đầu" (chỉ có trên bài Facebook hiện nút sắp xếp).', 'Switch from "Most relevant" / "Top comments" on posts that show the sort menu.'),
+        () => runAllComments()),
+      toggleCard('autoExpandReplies',
+        tr('Tự mở phản hồi thu gọn', 'Auto-expand collapsed replies'),
+        tr('Tự bấm "Xem X phản hồi", "Xem tất cả X phản hồi", "... đã trả lời · X phản hồi".', 'Auto-click "View X replies", "View all X replies", "... replied · X replies".')),
+      section('Liên kết & Bảo mật', 'Links & Privacy'),
+      toggleCard('cleanLinks',
+        tr('Làm sạch liên kết theo dõi', 'Strip tracking parameters'),
+        tr('Xóa fbclid, utm_*, __cft__, __tn__... khi click liên kết.', 'Remove fbclid, utm_*, __cft__, __tn__... on link clicks.')),
+      toggleCard('directLinks',
+        tr('Mở thẳng liên kết ngoài', 'Open external links directly'),
+        tr('Bỏ qua trang trung gian l.facebook.com/l.php.', 'Bypass the l.facebook.com/l.php redirector.')),
+      toggleCard('screenshotMode',
+        tr('Chế độ chụp màn hình', 'Screenshot mode'),
+        tr('Làm mờ tên, ảnh đại diện và tên nhóm để chia sẻ an toàn.', 'Blur names, avatars, and group names for safer sharing.')),
+      toggleCard('blockStorySeen',
+        tr('Chặn "Đã xem" Story', 'Block Story "Seen" status'),
+        tr('Chặn gửi trạng thái đã xem Story Facebook qua fetch/XHR/sendBeacon (mặc định tắt; nên tải lại trang sau khi bật).', 'Block Facebook Story seen-state requests via fetch/XHR/sendBeacon (off by default; reload after enabling).'), (on) => {
+        if (on) {
+          installStorySeenBlocker();
+          showToast(tr(
+            'Đã bật chặn "Đã xem" Story (nên tải lại trang nếu vừa mở Story).',
+            'Story "Seen" blocker enabled (reload if a Story is already open).'
+          ));
+        }
+      })
+    ],
+
+    appearance: () => [
+      section('Phong cách & Hiển thị', 'Style & Display'),
+      toggleCard('amoledDark',
+        tr('Chủ đề đen AMOLED', 'AMOLED dark theme'),
+        tr('Đổi nền xám tối của Facebook dark mode sang đen tuyền #000.', 'Turn Facebook dark mode surfaces into pure #000 black.')),
+      toggleCard('hideActiveDots',
+        tr('Ẩn chấm xanh hoạt động', 'Hide green active dots'),
+        tr('Ẩn trạng thái online trên avatar bạn bè.', 'Hide online status indicators on friend avatars.')),
+      toggleCard('hideTabBadges',
+        tr('Ẩn chấm số đỏ trên tab', 'Hide red tab badges'),
+        tr('Giảm gây xao nhãng trên thanh điều hướng.', 'Reduce distractions on the top navigation bar.')),
+      toggleCard('noTransitions',
+        tr('Tắt hiệu ứng chuyển cảnh', 'Disable transitions'),
+        tr('Menu và hộp thoại mở tức thì, nhẹ máy hơn.', 'Open menus and dialogs instantly with lower overhead.')),
+      toggleCard('hideMetaPromos',
+        tr('Ẩn lối tắt Meta AI / quảng cáo', 'Hide Meta AI / ad shortcuts'),
+        tr('Ẩn liên kết meta.ai, ad_center, business trên thanh bên.', 'Hide meta.ai, ad_center, and business links in the sidebar.')),
+      toggleCard('collapsibleLeftSidebar',
+        tr('Thu gọn thanh trái', 'Collapsible left sidebar'),
+        tr('Thêm nút ≡ cạnh logo Facebook để thu/mở thanh bên trái thành dải icon.', 'Add a ≡ button beside the Facebook logo to collapse the left sidebar to icons.'),
+        () => syncLeftSidebar()),
+      toggleCard('hideRightSidebar',
+        tr('Ẩn thanh bên phải', 'Hide right sidebar'),
+        tr('Ẩn cột bên phải (#right_rail_container) ở Trang chủ và bài viết đang mở, không ẩn khung bình luận Reels/Ảnh.', 'Hide #right_rail_container on Home and post views, keeping Reels/Photo comment panels.')),
+      textareaCard('customCss', 'pan-fb-adv-custom-css',
+        tr('CSS tùy chỉnh', 'Custom CSS'),
+        tr('Áp dụng trực tiếp lên Facebook sau mọi quy tắc có sẵn.', 'Applied directly to Facebook after all built-in rules.'),
+        tr('CSS tùy chỉnh', 'Custom CSS'),
+        tr('/* Ví dụ: bo góc mềm hơn */\n[aria-posinset] { border-radius: 14px; }', '/* Example: softer corners */\n[aria-posinset] { border-radius: 14px; }'),
+        'css tùy chỉnh style custom',
+        (val) => saveSettings({ customCss: val }))
+    ],
+
+    system: () => {
+      const fileInput = el('input', {
+        type: 'file', accept: 'application/json,.json', style: 'display:none',
+        onchange: async () => {
+          const f = fileInput.files?.[0];
+          if (!f) return;
+          try {
+            const parsed = JSON.parse(await f.text());
+            saveSettings(parsed?.settings ?? parsed);
+            applyUiLang();
+            resetHiddenPosts();
+            showToast(tr('Đã nhập cấu hình thành công!', 'Settings imported successfully!'));
+          } catch {
+            showToast(tr('Tệp cấu hình không hợp lệ.', 'Invalid settings file.'));
+          }
+          fileInput.value = '';
+        }
+      });
+
+      return [
+        section('Thống kê phiên hiện tại', 'Current Session Stats'),
+        el('div', { class: 'stat-grid' },
+          STAT_ITEMS.map(([key, tone, vi, en]) =>
+            el('div', { class: `stat-box ${tone}`, dataset: { stat: key } },
+              el('div', { class: 'stat-num', text: String(stats[key]) }),
+              el('div', { class: 'stat-lbl', text: tr(vi, en) })
+            )
+          )
+        ),
+        section('Ngôn ngữ & Sao lưu', 'Language & Backup'),
+        selectCard('lang',
+          tr('Ngôn ngữ giao diện', 'Interface language'),
+          tr('Tự động theo ngôn ngữ Facebook hoặc trình duyệt.', 'Automatically follows Facebook or browser language.'), [
+            { value: 'auto', label: tr('Tự động (Auto)', 'Auto') },
+            { value: 'vi', label: 'Tiếng Việt' },
+            { value: 'en', label: 'English' }
+          ], () => applyUiLang()),
+        el('div', { class: 'card col' },
+          el('div', { class: 'desc', text: tr('Mở nhanh: bấm nút Halo trên topbar hoặc giữ logo Facebook 0.5 giây.', 'Quick open: click the Halo button in the topbar or hold the Facebook logo for 0.5s.') }),
+          el('div', { class: 'row' },
+            el('button', {
+              type: 'button', class: 'btn', text: tr('Xuất cấu hình (.json)', 'Export settings (.json)'),
+              onclick: () => {
+                const blob = new Blob([JSON.stringify({ app: 'Facebook Advanced', author: 'Pan', version: VERSION, settings }, null, 2)], { type: 'application/json' });
+                const a = el('a', { href: URL.createObjectURL(blob), download: `facebook-advanced-pan-${new Date().toISOString().slice(0, 10)}.json` });
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+                showToast(tr('Đã tải tệp cấu hình!', 'Settings file downloaded!'));
+              }
+            }),
+            el('button', { type: 'button', class: 'btn alt', text: tr('Nhập cấu hình', 'Import settings'), onclick: () => fileInput.click() }),
+            el('button', {
+              type: 'button', class: 'btn ghost', text: tr('Quét lại bảng tin', 'Rescan feed'),
+              onclick: () => { resetHiddenPosts(); showToast(tr('Đã quét lại bảng tin.', 'Feed rescanned.')); }
+            }),
+            el('button', {
+              type: 'button', class: 'btn ghost', text: tr('Đặt lại mặc định', 'Reset defaults'),
+              onclick: () => {
+                saveSettings({ ...DEFAULT_SETTINGS });
+                resetHiddenPosts();
+                applyUiLang();
+                showToast(tr('Đã đặt lại cài đặt mặc định.', 'Default settings restored.'));
+              }
+            }),
+            fileInput
+          )
+        ),
+        toggleCard('debug',
+          tr('Bật log debug trong Console', 'Enable debug logs in Console'),
+          tr('In thông tin chi tiết với tiền tố [FB-Adv].', 'Print detailed logs with the [FB-Adv] prefix.'))
+      ];
+    }
+  };
+
+  const buildTabNodes = (tabId) => (TAB_BUILDERS[tabId] || TAB_BUILDERS.feed)();
 
   function updateStatsView() {
     if (!shadow) return;
@@ -2013,19 +2135,60 @@
       contentBox.append(n);
     }
     if (q && !contentBox.children.length) {
-      contentBox.append(el('div', { class: 'desc', text: `Không tìm thấy mục nào khớp "${searchQuery.trim()}".` }));
+      contentBox.append(el('div', {
+        class: 'desc',
+        text: tr(
+          `Không tìm thấy mục nào khớp "${searchQuery.trim()}".`,
+          `No settings match "${searchQuery.trim()}".`
+        )
+      }));
     }
+  }
+
+  function applyUiLang() {
+    if (navBtn) {
+      navBtn.setAttribute('aria-label', tr('Mở cài đặt Facebook Advanced', 'Open Facebook Advanced settings'));
+    }
+    if (searchInput) {
+      const ph = tr('Tìm cài đặt...', 'Search settings...');
+      searchInput.placeholder = ph;
+      searchInput.setAttribute('aria-label', tr('Tìm cài đặt', 'Search settings'));
+    }
+    if (closeBtn) {
+      closeBtn.title = tr('Đóng (Esc)', 'Close (Esc)');
+      closeBtn.setAttribute('aria-label', tr('Đóng cài đặt', 'Close settings'));
+    }
+    if (navBox) {
+      navBox.setAttribute('aria-label', tr('Menu cài đặt', 'Settings menu'));
+      for (const t of TABS) {
+        const span = navBox.querySelector(`.tab[data-tab="${t.id}"] > span`);
+        if (span) span.textContent = `${t.icon} ${tr(t.label.vi, t.label.en)}`;
+      }
+    }
+    if (ftrHint) {
+      ftrHint.textContent = tr(
+        'Q: PiP · Giữ logo FB: mở nhanh · Esc: đóng',
+        'Q: PiP · Hold FB logo: quick open · Esc: close'
+      );
+    }
+    syncLeftSidebar();
+    renderTab();
   }
 
   function openPanel(tabId) {
     if (!uiHost?.isConnected) mountUi();
     if (tabId) activeTab = tabId;
-    renderTab();
+    applyUiLang();
     backdrop.classList.add('open');
   }
 
   function closePanel() {
     backdrop?.classList.remove('open');
+  }
+
+  function togglePanel() {
+    if (backdrop?.classList.contains('open')) closePanel();
+    else openPanel();
   }
 
   function mountUi() {
@@ -2037,17 +2200,17 @@
       const style = el('style', { text: UI_CSS });
       toastBox = el('div', { class: 'toast', role: 'status' });
 
-      const searchInput = el('input', {
+      searchInput = el('input', {
         id: 'pan-fb-adv-search',
         name: 'pan-fb-adv-search',
         class: 'search',
         type: 'search',
-        placeholder: 'Tìm cài đặt...',
-        'aria-label': 'Tìm cài đặt',
+        placeholder: tr('Tìm cài đặt...', 'Search settings...'),
+        'aria-label': tr('Tìm cài đặt', 'Search settings'),
         oninput: () => { searchQuery = searchInput.value; renderTab(); }
       });
 
-      navBox = el('nav', { class: 'nav', 'aria-label': 'Menu cài đặt' },
+      navBox = el('nav', { class: 'nav', 'aria-label': tr('Menu cài đặt', 'Settings menu') },
         el('div', { class: 'nav-label', text: 'MENU' }),
         TABS.map((t) => el('button', {
           type: 'button',
@@ -2059,10 +2222,26 @@
             searchInput.value = '';
             renderTab();
           }
-        }, el('span', null, t.icon, ' ', t.label)))
+        }, el('span', null, `${t.icon} ${tr(t.label.vi, t.label.en)}`)))
       );
 
       contentBox = el('div', { class: 'content' });
+
+      closeBtn = el('button', {
+        type: 'button',
+        class: 'icon-btn',
+        title: tr('Đóng (Esc)', 'Close (Esc)'),
+        'aria-label': tr('Đóng cài đặt', 'Close settings'),
+        text: '×',
+        onclick: closePanel
+      });
+
+      ftrHint = el('span', {
+        text: tr(
+          'Q: PiP · Giữ logo FB: mở nhanh · Esc: đóng',
+          'Q: PiP · Hold FB logo: quick open · Esc: close'
+        )
+      });
 
       const panel = el('div', { class: 'panel', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pan-fb-adv-title', onclick: (e) => e.stopPropagation() },
         el('div', { class: 'corner tl' }),
@@ -2075,18 +2254,18 @@
           el('div', { class: 'brand' },
             el('div', { class: 'brand-row' },
               el('h1', { id: 'pan-fb-adv-title', text: 'Facebook Advanced' }),
-              el('span', { class: 'os-tag', text: 'v1.3.2' })
+              el('span', { class: 'os-tag', text: `v${VERSION}` })
             ),
             el('div', { class: 'subtitle', text: 'https://github.com/Sang-gg/web-script' })
           ),
           el('div', { class: 'hdr-right' },
             searchInput,
-            el('button', { type: 'button', class: 'icon-btn', title: 'Đóng (Esc)', 'aria-label': 'Đóng cài đặt', text: '×', onclick: closePanel })
+            closeBtn
           )
         ),
         el('div', { class: 'body' }, navBox, contentBox),
         el('div', { class: 'ftr' },
-          el('span', { text: 'Alt+Shift+A: mở bảng · Q: PiP · Giữ logo FB: mở nhanh' }),
+          ftrHint,
           el('span', { class: 'ftr-right' }, combatTypesSvg(76), el('span', { text: 'Made by Pan' }))
         )
       );
@@ -2108,13 +2287,6 @@
     if (ev.key === 'Escape' && backdrop?.classList.contains('open')) {
       ev.preventDefault();
       closePanel();
-      return;
-    }
-    // Alt+Shift+A mở/đóng bảng cài đặt
-    if (ev.altKey && ev.shiftKey && ev.key?.toLowerCase() === 'a') {
-      ev.preventDefault();
-      if (backdrop?.classList.contains('open')) closePanel();
-      else openPanel();
       return;
     }
     const target = ev.composedPath?.()[0] ?? document.activeElement;
@@ -2222,5 +2394,5 @@
     audioCtx?.close?.().catch(() => {});
   });
 
-  log('Facebook Advanced v1.3.2 đã khởi động.');
+  log(tr(`Facebook Advanced v${VERSION} đã khởi động.`, `Facebook Advanced v${VERSION} started.`));
 })();

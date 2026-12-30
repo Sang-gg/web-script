@@ -10,7 +10,6 @@
       --muted: #9cb8d4;
       --primary: #53d4f5;
       --primary-fg: #10243a;
-      --badge-fg: #10243a;
       --sidebar: #0d1829;
       --sidebar-strong: #09111f;
       --card: #192c46;
@@ -385,14 +384,6 @@
       .corner-decor { display: none; }
     }
   `;
-
-  const TABS = [
-    { id: 'feed', icon: '◈', label: 'Bảng tin' },
-    { id: 'video', icon: '▸', label: 'Video & Âm' },
-    { id: 'privacy', icon: '◇', label: 'Riêng tư' },
-    { id: 'appearance', icon: '◐', label: 'Giao diện' },
-    { id: 'system', icon: '≡', label: 'Thống kê' }
-  ];
 
   const NAV_BTN_CSS = `
     :host { all: initial; display: flex; align-items: center; height: 56px; }

@@ -4,6 +4,7 @@
   const hookedVideos = new WeakSet();
   const hookedStreams = new WeakSet();
   const pipPauseBackup = new WeakMap();
+  const holdState = { active: false, timer: 0, video: null, prevRate: 1 };
 
   const isMediaStream = (obj) => typeof MediaStream !== 'undefined' && obj instanceof MediaStream;
   const isMediaSourceOrBlob = (obj) => Boolean(obj) && (
@@ -119,7 +120,7 @@
   async function togglePiP() {
     try {
       if (!document.pictureInPictureEnabled) {
-        showToast('Trình duyệt không hỗ trợ PiP.');
+        showToast(tr('Trình duyệt không hỗ trợ PiP.', 'Browser does not support PiP.'));
         return;
       }
       if (document.pictureInPictureElement) {
@@ -128,14 +129,14 @@
       }
       const video = findActiveVideo();
       if (!video) {
-        showToast('Không tìm thấy video đang hiển thị.');
+        showToast(tr('Không tìm thấy video đang hiển thị.', 'No visible video found.'));
         return;
       }
       if (video.disablePictureInPicture) video.disablePictureInPicture = false;
       if (video.paused) await video.play().catch(() => {});
       await video.requestPictureInPicture();
     } catch (err) {
-      showToast('Không bật được PiP: ' + (err?.name || 'lỗi'));
+      showToast(tr('Không bật được PiP: ', 'Could not enable PiP: ') + (err?.name || tr('lỗi', 'error')));
     }
   }
 
@@ -160,7 +161,6 @@
   }, true);
 
   // Giữ chuột trên Reels để tua 2x
-  const holdState = { active: false, timer: 0, video: null, prevRate: 1 };
   function clearHold() {
     clearTimeout(holdState.timer);
     if (holdState.active && holdState.video) {
@@ -186,7 +186,7 @@
       holdState.video = v;
       holdState.prevRate = v.playbackRate;
       v.playbackRate = 2;
-      showToast('Đang phát 2x');
+      showToast(tr('Đang phát 2x', 'Playing at 2x'));
     }, 300);
   }, { capture: true, passive: true });
   window.addEventListener('pointerup', clearHold, { capture: true, passive: true });
