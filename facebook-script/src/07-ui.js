@@ -243,6 +243,53 @@
     }), true, searchText);
   }
 
+  function fbDefaultLogoSvg() {
+    const svg = svgEl('svg', { viewBox: '0 0 36 36', width: 40, height: 40, fill: 'none', 'aria-hidden': 'true' });
+    svg.append(
+      svgEl('path', { fill: '#0866FF', d: FB_CIRCLE_PATH }),
+      svgEl('path', { fill: '#FFFFFF', d: FB_F_PATH })
+    );
+    return svg;
+  }
+
+  function logoPickerCard() {
+    const items = [
+      { id: 'default', label: tr('Mặc định', 'Default'), preview: fbDefaultLogoSvg() },
+      ...FB_LOGOS.map((l) => ({
+        id: l.id,
+        label: tr(l.vi, l.en),
+        preview: el('img', { src: l.src, alt: '' })
+      }))
+    ];
+    const grid = el('div', { class: 'logo-grid', role: 'group', 'aria-label': tr('Chọn logo Facebook', 'Choose Facebook logo') });
+    for (const item of items) {
+      const active = settings.fbLogo === item.id;
+      const btn = el('button', {
+        type: 'button',
+        class: `logo-opt${active ? ' active' : ''}`,
+        dataset: { logo: item.id },
+        'aria-pressed': active ? 'true' : 'false',
+        title: item.label,
+        onclick: () => {
+          saveSettings({ fbLogo: item.id });
+          for (const b of grid.querySelectorAll('.logo-opt')) {
+            const on = b.dataset.logo === item.id;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+          }
+        }
+      }, item.preview, el('span', { text: item.label }));
+      grid.append(btn);
+    }
+    return settingCard(
+      tr('Logo Facebook', 'Facebook logo'),
+      tr('Đổi logo góc trên bên trái (Trang chủ & Reels) và favicon tab trình duyệt.', 'Change the top-left logo (Home & Reels) and browser tab favicon.'),
+      grid,
+      true,
+      'logo facebook icon favicon biểu tượng'
+    );
+  }
+
   const TAB_BUILDERS = {
     feed: () => [
       section('Dọn rác Bảng tin', 'Clean up Feed'),
@@ -368,6 +415,7 @@
 
     appearance: () => [
       section('Phong cách & Hiển thị', 'Style & Display'),
+      logoPickerCard(),
       toggleCard('amoledDark',
         tr('Chủ đề đen AMOLED', 'AMOLED dark theme'),
         tr('Đổi nền xám tối của Facebook dark mode sang đen tuyền #000.', 'Turn Facebook dark mode surfaces into pure #000 black.')),

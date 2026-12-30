@@ -9,6 +9,7 @@ const outFile = path.join(dir, 'facebook-advanced.user.js');
 
 const PARTS = [
   '00-meta.js',
+  '01b-logos.js',
   '01-core.js',
   '02-page-css.js',
   '03-feed-filter.js',

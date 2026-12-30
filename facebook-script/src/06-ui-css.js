@@ -339,6 +339,24 @@
     .btn.ghost:hover { border-color: var(--primary); opacity: 1; }
 
     .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .logo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 8px; }
+    .logo-opt {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 4px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: var(--input-bg);
+      color: var(--muted);
+      font: 600 10px/1.2 inherit;
+      cursor: pointer;
+      transition: border-color .12s ease, background .12s ease, transform .1s ease, color .12s ease;
+    }
+    .logo-opt img, .logo-opt svg { width: 40px; height: 40px; display: block; object-fit: contain; }
+    .logo-opt:hover { border-color: var(--primary); color: var(--fg); transform: translateY(-1px); }
+    .logo-opt.active { border-color: var(--primary); background: var(--glow); color: var(--fg); box-shadow: 0 0 12px var(--glow); }
     .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .stat-box {
       padding: 10px 10px;

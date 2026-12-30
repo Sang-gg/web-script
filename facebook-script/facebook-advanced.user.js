@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Facebook Advanced
 // @namespace    https://github.com/Sang-gg
-// @version      1.3.3
+// @version      1.3.4
 // @description     Chặn quảng cáo/gợi ý/AI rác, khuếch đại âm lượng, PiP, mở rộng bình luận, làm sạch liên kết,...
 // @description:en  Block ads/suggested/AI posts, boost volume, PiP, auto-expand comments, clean links, and more.
 // @author       Pan
@@ -26,7 +26,115 @@
   if (window[INSTANCE]) return;
   window[INSTANCE] = true;
 
-  const VERSION = '1.3.3';
+  const VERSION = '1.3.4';
+
+  const FB_CIRCLE_PATH = 'M20.181 35.87C29.094 34.791 36 27.202 36 18c0-9.941-8.059-18-18-18S0 8.059 0 18c0 8.442 5.811 15.526 13.652 17.471L14 34h5.5l.681 1.87Z';
+  const FB_F_PATH = 'M13.651 35.471v-11.97H9.936V18h3.715v-2.37c0-6.127 2.772-8.964 8.784-8.964 1.138 0 3.103.223 3.91.446v4.983c-.425-.043-1.167-.065-2.081-.065-2.952 0-4.09 1.116-4.09 4.025V18h5.883l-1.008 5.5h-4.867v12.37a18.183 18.183 0 0 1-6.53-.399Z';
+
+  function fbSvgUri(defs, art, fAttrs = 'fill="#fff"') {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36">`
+      + `<defs><clipPath id="c"><path d="${FB_CIRCLE_PATH}"/></clipPath>${defs}</defs>`
+      + `<g clip-path="url(#c)">${art}<path ${fAttrs} d="${FB_F_PATH}"/></g></svg>`;
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  }
+
+  const FB_LOGOS = [
+    {
+      id: 'purple-hearts',
+      vi: 'Trái tim tím',
+      en: 'Purple Hearts',
+      src: fbSvgUri(
+        '<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9B2CFF"/><stop offset=".55" stop-color="#5B0599"/><stop offset="1" stop-color="#B0158F"/></linearGradient>'
+        + '<linearGradient id="ht" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD9FA"/><stop offset=".45" stop-color="#C08EFF"/><stop offset="1" stop-color="#3A8EFF"/></linearGradient>',
+        '<rect width="36" height="36" fill="url(#bg)"/>'
+        + '<path fill="url(#ht)" stroke="#fff" stroke-opacity=".65" stroke-width=".4" transform="translate(1.5 2.5) rotate(-22 6 6) scale(1.32)" d="M5 9.2C5 9.2 1 6.3 1 3.3A2.2 2.2 0 0 1 5 2.1a2.2 2.2 0 0 1 4 1.2c0 3-4 5.9-4 5.9Z"/>'
+        + '<path fill="url(#ht)" stroke="#fff" stroke-opacity=".65" stroke-width=".4" transform="translate(23.2 14.2) rotate(18 5 5) scale(1.22)" d="M5 9.2C5 9.2 1 6.3 1 3.3A2.2 2.2 0 0 1 5 2.1a2.2 2.2 0 0 1 4 1.2c0 3-4 5.9-4 5.9Z"/>'
+        + '<path fill="url(#ht)" stroke="#fff" stroke-opacity=".6" stroke-width=".38" transform="translate(.5 22.8) rotate(-14 5 5) scale(1.25)" d="M5 9.2C5 9.2 1 6.3 1 3.3A2.2 2.2 0 0 1 5 2.1a2.2 2.2 0 0 1 4 1.2c0 3-4 5.9-4 5.9Z"/>'
+        + '<circle cx="29" cy="6" r="2.2" fill="#E39BFF" opacity=".45"/>'
+      )
+    },
+    {
+      id: 'striped-blue',
+      vi: 'Xanh sọc neon',
+      en: 'Striped Blue',
+      src: fbSvgUri(
+        '<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B3DFF"/><stop offset=".55" stop-color="#0018B5"/><stop offset="1" stop-color="#00095E"/></linearGradient>'
+        + '<pattern id="st" width="2.25" height="36" patternUnits="userSpaceOnUse"><rect width="1.15" height="36" fill="#3D7BFF" fill-opacity=".42"/><rect x="1.15" width=".5" height="36" fill="#000428" fill-opacity=".5"/></pattern>'
+        + '<radialGradient id="gl" cx=".5" cy=".52" r=".42"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".45" stop-color="#75B5FF" stop-opacity=".35"/><stop offset="1" stop-color="#0018B5" stop-opacity="0"/></radialGradient>'
+        + '<pattern id="fs" width="2.25" height="36" patternUnits="userSpaceOnUse"><rect width="1.15" height="36" fill="#fff" fill-opacity=".95"/><rect x="1.15" width="1.1" height="36" fill="#DCEBFF" fill-opacity=".72"/></pattern>',
+        '<rect width="36" height="36" fill="url(#bg)"/>'
+        + '<rect width="36" height="36" fill="url(#st)"/>'
+        + '<rect width="36" height="36" fill="url(#gl)"/>',
+        'fill="url(#fs)" stroke="#CFE6FF" stroke-width=".35" stroke-opacity=".8"'
+      )
+    },
+    {
+      id: 'sky-bubbles',
+      vi: 'Bong bóng xanh',
+      en: 'Sky Bubbles',
+      src: fbSvgUri(
+        '<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1D4BFF"/><stop offset=".5" stop-color="#0085F5"/><stop offset="1" stop-color="#5B7EFF"/></linearGradient>'
+        + '<radialGradient id="b1" cx=".3" cy=".3" r=".75"><stop offset="0" stop-color="#E8F6FF" stop-opacity=".8"/><stop offset=".55" stop-color="#7FD4FF" stop-opacity=".68"/><stop offset="1" stop-color="#6A6EFF" stop-opacity=".4"/></radialGradient>'
+        + '<radialGradient id="b2" cx=".35" cy=".35" r=".7"><stop offset="0" stop-color="#FFE6F6" stop-opacity=".9"/><stop offset=".6" stop-color="#FF9BE0" stop-opacity=".75"/><stop offset="1" stop-color="#9A7BFF" stop-opacity=".45"/></radialGradient>',
+        '<rect width="36" height="36" fill="url(#bg)"/>'
+        + '<circle cx="4.5" cy="9.5" r="8.2" fill="url(#b1)"/>'
+        + '<circle cx="29.5" cy="30" r="8.8" fill="url(#b2)"/>'
+        + '<circle cx="9.5" cy="33" r="5.5" fill="url(#b1)" opacity=".88"/>'
+        + '<circle cx="31.5" cy="5.5" r="4.8" fill="url(#b2)" opacity=".75"/>'
+      )
+    },
+    {
+      id: 'prism-neon',
+      vi: 'Lăng kính neon',
+      en: 'Prism Neon',
+      src: fbSvgUri(
+        '<linearGradient id="p1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF1AD9"/><stop offset="1" stop-color="#7A2BFF"/></linearGradient>'
+        + '<linearGradient id="p2" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#00E1FF"/><stop offset="1" stop-color="#5B7CFF"/></linearGradient>',
+        '<rect width="36" height="36" fill="#3B6BFF"/>'
+        + '<polygon points="0,0 24,0 14,19 0,14" fill="url(#p1)"/>'
+        + '<polygon points="24,0 36,0 36,15 14,19" fill="#FF2B6B"/>'
+        + '<polygon points="0,14 14,19 10,36 0,36" fill="#00B8F0"/>'
+        + '<polygon points="14,19 36,15 36,36 10,36" fill="url(#p2)"/>'
+        + '<polygon points="0,19 18,16 36,31 18,36 0,29" fill="#FF44D8" fill-opacity=".42"/>'
+        + '<polygon points="18,0 36,12 18,22 4,8" fill="#FFFFFF" fill-opacity=".12"/>'
+        + '<polygon points="18,16 36,18 22,36" fill="#8B00FF" fill-opacity=".5"/>'
+      )
+    },
+    {
+      id: 'liquid-chrome',
+      vi: 'Kim loại xanh',
+      en: 'Liquid Chrome',
+      src: fbSvgUri(
+        '<radialGradient id="bg" cx=".5" cy=".45" r=".75"><stop offset="0" stop-color="#002BFF"/><stop offset=".6" stop-color="#000B9E"/><stop offset="1" stop-color="#020038"/></radialGradient>'
+        + '<linearGradient id="sw" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A5E7FF"/><stop offset=".35" stop-color="#1E68FF"/><stop offset=".7" stop-color="#00167A"/><stop offset="1" stop-color="#7FD5FF"/></linearGradient>',
+        '<rect width="36" height="36" fill="url(#bg)"/>'
+        + '<path fill="url(#sw)" stroke="#B8F0FF" stroke-opacity=".55" stroke-width=".45" d="M-2 7C6 2 14 7 12 15C10 22 2 21 -2 17Z"/>'
+        + '<path fill="#02085E" d="M1 12.2C4.5 9.2 8.2 11.4 7.3 15.2C6.4 18.2 2.5 17.8 1 15.5Z"/>'
+        + '<path fill="url(#sw)" stroke="#D4F5FF" stroke-opacity=".6" stroke-width=".45" d="M18 37C20 26 28 19 38 22V38Z"/>'
+        + '<path fill="#020A70" d="M23.5 36C25 29.5 30 25.5 35.5 27.5V36Z"/>'
+        + '<path fill="none" stroke="#9EE4FF" stroke-opacity=".65" stroke-width=".9" d="M6 -1C11 6 19 9 29 3"/>'
+        + `<path fill="none" stroke="#5AAEFF" stroke-opacity=".38" stroke-width=".7" d="${FB_CIRCLE_PATH}"/>`
+      )
+    },
+    {
+      id: 'synthwave-grid',
+      vi: 'Lưới synthwave',
+      en: 'Synthwave Grid',
+      src: fbSvgUri(
+        '<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1A0E38"/><stop offset=".52" stop-color="#063F5C"/><stop offset=".76" stop-color="#00B8C9"/><stop offset="1" stop-color="#04263D"/></linearGradient>'
+        + '<linearGradient id="ff" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".68" stop-color="#CCF6FF"/><stop offset="1" stop-color="#7EE8FF"/></linearGradient>',
+        '<rect width="36" height="36" fill="url(#bg)"/>'
+        + '<line x1="0" y1="12" x2="36" y2="3" stroke="#FF4FB8" stroke-width=".7" stroke-opacity=".8"/>'
+        + '<line x1="0" y1="14" x2="36" y2="5" stroke="#45F5FF" stroke-width=".45" stroke-opacity=".75"/>'
+        + '<path stroke="#35F5FF" stroke-width=".38" stroke-opacity=".72" fill="none" d="M0 28.5H36M0 30.8H36M0 33.4H36M18 26.5V36M13 26.5L7 36M8 26.5L0 34.5M23 26.5L29 36M28 26.5L36 34.5"/>'
+        + '<path stroke="#FF4FB8" stroke-width=".3" stroke-opacity=".45" fill="none" d="M0 26.8H36"/>'
+        + `<path fill="none" stroke="#45F5FF" stroke-opacity=".36" stroke-width=".7" d="${FB_CIRCLE_PATH}"/>`,
+        'fill="url(#ff)" stroke="#FFFFFF" stroke-width=".35" stroke-opacity=".9"'
+      )
+    }
+  ];
+
+  const FB_LOGO_MAP = Object.fromEntries(FB_LOGOS.map((l) => [l.id, l.src]));
 
   const STORE_KEY = 'pan.fbAdvanced.settings.v1';
 
@@ -63,6 +171,7 @@
     blockStorySeen: false,
 
     // Giao diện
+    fbLogo: 'default',
     amoledDark: false,
     hideActiveDots: false,
     hideTabBadges: false,
@@ -124,6 +233,7 @@
     out.playbackSpeed = Math.min(3, Math.max(0.5, out.playbackSpeed));
     if (!['800', '900', '1000', '1200', '1400', 'full'].includes(out.feedWidth)) out.feedWidth = '1000';
     if (!['auto', 'vi', 'en'].includes(out.lang)) out.lang = 'auto';
+    if (out.fbLogo !== 'default' && !Object.hasOwn(FB_LOGO_MAP, out.fbLogo)) out.fbLogo = 'default';
     return out;
   }
 
@@ -445,6 +555,16 @@
       rules.push('#right_rail_container[role="complementary"]:not(:has([contenteditable="true"][role="textbox"])) { display: none !important; }');
     }
 
+    const logoSrc = FB_LOGO_MAP[settings.fbLogo];
+    if (logoSrc) {
+      rules.push(`
+        a[aria-label="Facebook"]:has(> svg[viewBox="0 0 36 36"]) {
+          background: url("${logoSrc}") center / 40px 40px no-repeat !important;
+        }
+        a[aria-label="Facebook"] > svg[viewBox="0 0 36 36"] { opacity: 0 !important; }
+      `);
+    }
+
     if (settings.customCss.trim()) {
       rules.push(settings.customCss);
     }
@@ -452,10 +572,28 @@
     return rules.join('\n');
   }
 
+  function applyFavicon() {
+    const link = document.querySelector('link[rel*="icon" i]');
+    if (!link) return;
+    if (!link.hasAttribute('data-pan-orig-href')) {
+      link.setAttribute('data-pan-orig-href', link.getAttribute('href') || '');
+      link.setAttribute('data-pan-orig-default', link.getAttribute('data-default-icon') || '');
+      link.setAttribute('data-pan-orig-badged', link.getAttribute('data-badged-icon') || '');
+    }
+    const logoSrc = FB_LOGO_MAP[settings.fbLogo];
+    const targetHref = logoSrc || link.getAttribute('data-pan-orig-href');
+    const targetDef = logoSrc || link.getAttribute('data-pan-orig-default');
+    const targetBadged = logoSrc || link.getAttribute('data-pan-orig-badged');
+    if (link.getAttribute('href') !== targetHref) link.setAttribute('href', targetHref);
+    if (link.getAttribute('data-default-icon') !== targetDef) link.setAttribute('data-default-icon', targetDef);
+    if (link.getAttribute('data-badged-icon') !== targetBadged) link.setAttribute('data-badged-icon', targetBadged);
+  }
+
   function applyPageCss() {
     const css = buildPageCss();
     if (styleTag.textContent !== css) styleTag.textContent = css;
     if (!styleTag.isConnected) (document.head || document.documentElement)?.append(styleTag);
+    applyFavicon();
   }
 
   applyPageCss();
@@ -1522,6 +1660,24 @@
     .btn.ghost:hover { border-color: var(--primary); opacity: 1; }
 
     .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .logo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 8px; }
+    .logo-opt {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 4px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: var(--input-bg);
+      color: var(--muted);
+      font: 600 10px/1.2 inherit;
+      cursor: pointer;
+      transition: border-color .12s ease, background .12s ease, transform .1s ease, color .12s ease;
+    }
+    .logo-opt img, .logo-opt svg { width: 40px; height: 40px; display: block; object-fit: contain; }
+    .logo-opt:hover { border-color: var(--primary); color: var(--fg); transform: translateY(-1px); }
+    .logo-opt.active { border-color: var(--primary); background: var(--glow); color: var(--fg); box-shadow: 0 0 12px var(--glow); }
     .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .stat-box {
       padding: 10px 10px;
@@ -1876,6 +2032,53 @@
     }), true, searchText);
   }
 
+  function fbDefaultLogoSvg() {
+    const svg = svgEl('svg', { viewBox: '0 0 36 36', width: 40, height: 40, fill: 'none', 'aria-hidden': 'true' });
+    svg.append(
+      svgEl('path', { fill: '#0866FF', d: FB_CIRCLE_PATH }),
+      svgEl('path', { fill: '#FFFFFF', d: FB_F_PATH })
+    );
+    return svg;
+  }
+
+  function logoPickerCard() {
+    const items = [
+      { id: 'default', label: tr('Mặc định', 'Default'), preview: fbDefaultLogoSvg() },
+      ...FB_LOGOS.map((l) => ({
+        id: l.id,
+        label: tr(l.vi, l.en),
+        preview: el('img', { src: l.src, alt: '' })
+      }))
+    ];
+    const grid = el('div', { class: 'logo-grid', role: 'group', 'aria-label': tr('Chọn logo Facebook', 'Choose Facebook logo') });
+    for (const item of items) {
+      const active = settings.fbLogo === item.id;
+      const btn = el('button', {
+        type: 'button',
+        class: `logo-opt${active ? ' active' : ''}`,
+        dataset: { logo: item.id },
+        'aria-pressed': active ? 'true' : 'false',
+        title: item.label,
+        onclick: () => {
+          saveSettings({ fbLogo: item.id });
+          for (const b of grid.querySelectorAll('.logo-opt')) {
+            const on = b.dataset.logo === item.id;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+          }
+        }
+      }, item.preview, el('span', { text: item.label }));
+      grid.append(btn);
+    }
+    return settingCard(
+      tr('Logo Facebook', 'Facebook logo'),
+      tr('Đổi logo góc trên bên trái (Trang chủ & Reels) và favicon tab trình duyệt.', 'Change the top-left logo (Home & Reels) and browser tab favicon.'),
+      grid,
+      true,
+      'logo facebook icon favicon biểu tượng'
+    );
+  }
+
   const TAB_BUILDERS = {
     feed: () => [
       section('Dọn rác Bảng tin', 'Clean up Feed'),
@@ -2001,6 +2204,7 @@
 
     appearance: () => [
       section('Phong cách & Hiển thị', 'Style & Display'),
+      logoPickerCard(),
       toggleCard('amoledDark',
         tr('Chủ đề đen AMOLED', 'AMOLED dark theme'),
         tr('Đổi nền xám tối của Facebook dark mode sang đen tuyền #000.', 'Turn Facebook dark mode surfaces into pure #000 black.')),

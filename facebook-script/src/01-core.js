@@ -33,6 +33,7 @@
     blockStorySeen: false,
 
     // Giao diện
+    fbLogo: 'default',
     amoledDark: false,
     hideActiveDots: false,
     hideTabBadges: false,
@@ -94,6 +95,7 @@
     out.playbackSpeed = Math.min(3, Math.max(0.5, out.playbackSpeed));
     if (!['800', '900', '1000', '1200', '1400', 'full'].includes(out.feedWidth)) out.feedWidth = '1000';
     if (!['auto', 'vi', 'en'].includes(out.lang)) out.lang = 'auto';
+    if (out.fbLogo !== 'default' && !Object.hasOwn(FB_LOGO_MAP, out.fbLogo)) out.fbLogo = 'default';
     return out;
   }
 

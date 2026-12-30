@@ -19,7 +19,7 @@ Userscript cá nhân làm Facebook desktop dùng đỡ khổ hơn: lọc quảng
 
 | Script | Phiên bản | Làm được gì | Cài đặt |
 |---|---|---|---|
-| **Facebook Advanced** | `1.3.3` | Lọc bảng tin & cột phải, thu gọn thanh trái kiểu YouTube, ẩn/hiện thanh phải, khuếch đại âm lượng, PiP, tự mở tất cả bình luận, làm sạch liên kết, giao diện Blue Archive (Tối), song ngữ VI/EN | [Cài đặt](https://raw.githubusercontent.com/Sang-gg/web-script/main/facebook-script/facebook-advanced.user.js) |
+| **Facebook Advanced** | `1.3.4` | Lọc bảng tin & cột phải, đổi logo Facebook & favicon, thu gọn thanh trái kiểu YouTube, ẩn/hiện thanh phải, khuếch đại âm lượng, PiP, tự mở tất cả bình luận, làm sạch liên kết, giao diện Blue Archive (Tối), song ngữ VI/EN | [Cài đặt](https://raw.githubusercontent.com/Sang-gg/web-script/main/facebook-script/facebook-advanced.user.js) |
 
 3. Tải lại trang Facebook (`facebook.com` hoặc `web.facebook.com`).
 
@@ -32,7 +32,7 @@ Userscript cá nhân làm Facebook desktop dùng đỡ khổ hơn: lọc quảng
 
 - Bấm **nút icon Halo** ở góc trên bên phải thanh topbar (cạnh Menu / Messenger / Thông báo / Tài khoản), kèm badge đỏ hồng kiểu MomoTalk hiện số mục đã ẩn trong phiên (`Esc` để đóng).
 - Nhấn giữ **logo Facebook** ~0.5 giây.
-- Menu tiện ích: **◈ Mở Facebook Advanced (Pan)**.
+- Menu tiện ích: **Facebook Advanced**.
 - Phím tắt video: **`Q`** bật/tắt PiP; **`,`** / **`.`** tua lùi/tiến từng khung hình khi video đang tạm dừng; **giữ chuột** >300ms ở vùng trống trên Reels để tua 2x.
 
 ---
@@ -62,13 +62,14 @@ Userscript cá nhân làm Facebook desktop dùng đỡ khổ hơn: lọc quảng
 - **Chặn "Đã xem" Story**: chặn request `storiesUpdateSeenState` qua `fetch`, `XMLHttpRequest` và `navigator.sendBeacon` kèm phản hồi giả `200 OK` (mặc định tắt; nên tải lại trang sau khi bật).
 
 ### ◐ Giao diện
+- **Đổi logo Facebook**: 6 mẫu logo tròn SVG (vector sắc nét, nhúng sẵn không cần mạng ngoài) cùng tùy chọn mặc định, áp dụng đồng thời cho logo góc trái (Trang chủ & Reels) và favicon tab trình duyệt.
 - **Chủ đề đen AMOLED** (`#000000` cho dark mode Facebook).
 - **Ẩn chấm xanh hoạt động** (khớp DOM `span`/`div[data-visualcompletion="ignore"]` thực tế).
 - **Ẩn chấm số đỏ trên tab**, **tắt hiệu ứng chuyển cảnh**, **ẩn lối tắt Meta AI / quảng cáo** (ẩn cả `<li>` ở thanh điều hướng).
 - **Thu gọn thanh trái kiểu YouTube**: thêm nút `≡` bên trái logo Facebook để thu/mở thanh Lối tắt thành dải icon `68px` (nhớ trạng thái và tự hiện tooltip khi rê chuột; tự ẩn trên trang phụ không có thanh Lối tắt).
 - **Ẩn thanh bên phải**: công tắc trong mục **Giao diện** để ẩn cột bên phải (`#right_rail_container`) ở Trang chủ và khi mở bài viết, giữ nguyên khung bình luận Reels/Ảnh.
 - **CSS tùy chỉnh riêng** áp dụng trực tiếp lên trang.
-- Panel Shadow DOM dùng giao diện **Tactical Night (Tối)**.
+- Panel Shadow DOM dùng giao diện **Night (Tối)**.
 
 ### ≡ Hệ thống
 - **Thống kê phiên hiện tại**: số quảng cáo, gợi ý, PYMK, dải Reels, bài AI và từ khóa đã ẩn.
@@ -85,7 +86,7 @@ Mã nguồn được tách trong `src/` (không dùng dependency ngoài) và gh�
 node build.mjs
 ```
 
-- `00-meta.js` (header `==UserScript==`) · `01-core.js` (cấu hình, tiện ích, SVG) · `02-page-css.js` (CSS động) · `03-feed-filter.js` (lọc bảng tin & cột phải) · `04-media.js` (âm thanh, video, PiP) · `05-comments-links.js` (bình luận & liên kết) · `06-ui-css.js` (CSS giao diện) · `07-ui.js` (panel, topbar, nút `≡`) · `08-boot.js` (phím tắt, observer, khởi động).
+- `00-meta.js` (header `==UserScript==`) · `01b-logos.js` (6 logo tròn SVG) · `01-core.js` (cấu hình, tiện ích, SVG) · `02-page-css.js` (CSS động & favicon) · `03-feed-filter.js` (lọc bảng tin & cột phải) · `04-media.js` (âm thanh, video, PiP) · `05-comments-links.js` (bình luận & liên kết) · `06-ui-css.js` (CSS giao diện) · `07-ui.js` (panel, topbar, nút `≡`) · `08-boot.js` (phím tắt, observer, khởi động).
 
 ---
 

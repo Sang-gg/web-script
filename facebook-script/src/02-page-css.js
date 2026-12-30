@@ -145,6 +145,16 @@
       rules.push('#right_rail_container[role="complementary"]:not(:has([contenteditable="true"][role="textbox"])) { display: none !important; }');
     }
 
+    const logoSrc = FB_LOGO_MAP[settings.fbLogo];
+    if (logoSrc) {
+      rules.push(`
+        a[aria-label="Facebook"]:has(> svg[viewBox="0 0 36 36"]) {
+          background: url("${logoSrc}") center / 40px 40px no-repeat !important;
+        }
+        a[aria-label="Facebook"] > svg[viewBox="0 0 36 36"] { opacity: 0 !important; }
+      `);
+    }
+
     if (settings.customCss.trim()) {
       rules.push(settings.customCss);
     }
@@ -152,10 +162,28 @@
     return rules.join('\n');
   }
 
+  function applyFavicon() {
+    const link = document.querySelector('link[rel*="icon" i]');
+    if (!link) return;
+    if (!link.hasAttribute('data-pan-orig-href')) {
+      link.setAttribute('data-pan-orig-href', link.getAttribute('href') || '');
+      link.setAttribute('data-pan-orig-default', link.getAttribute('data-default-icon') || '');
+      link.setAttribute('data-pan-orig-badged', link.getAttribute('data-badged-icon') || '');
+    }
+    const logoSrc = FB_LOGO_MAP[settings.fbLogo];
+    const targetHref = logoSrc || link.getAttribute('data-pan-orig-href');
+    const targetDef = logoSrc || link.getAttribute('data-pan-orig-default');
+    const targetBadged = logoSrc || link.getAttribute('data-pan-orig-badged');
+    if (link.getAttribute('href') !== targetHref) link.setAttribute('href', targetHref);
+    if (link.getAttribute('data-default-icon') !== targetDef) link.setAttribute('data-default-icon', targetDef);
+    if (link.getAttribute('data-badged-icon') !== targetBadged) link.setAttribute('data-badged-icon', targetBadged);
+  }
+
   function applyPageCss() {
     const css = buildPageCss();
     if (styleTag.textContent !== css) styleTag.textContent = css;
     if (!styleTag.isConnected) (document.head || document.documentElement)?.append(styleTag);
+    applyFavicon();
   }
 
   applyPageCss();
