@@ -4,7 +4,14 @@
   function buildPageCss() {
     const rules = [
       // Ẩn bài viết đã lọc
-      '[data-pan-hidden] { display: none !important; }'
+      '[data-pan-hidden] { display: none !important; }',
+      // Nút tải Video & Reels gắn thẳng vào thanh hành động
+      '[data-pan-dl="feed"] { display: flex; flex: 0 0 auto; align-items: center; box-sizing: border-box; padding: 6px 0; height: 44px; }',
+      '[data-pan-dl="feed"] button { display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--secondary-icon, #b0b3b8); cursor: pointer; }',
+      '[data-pan-dl="feed"] button:hover, [data-pan-dl="feed"] button:focus-visible { background: rgba(255, 255, 255, 0.1); outline: none; }',
+      '[data-pan-dl="reel"] { display: flex; flex-direction: column; flex: 0 0 auto; align-items: center; justify-content: center; width: 48px; height: 48px; }',
+      '[data-pan-dl="reel"] button { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #ffffff; cursor: pointer; }',
+      '[data-pan-dl="reel"] button:hover, [data-pan-dl="reel"] button:focus-visible { background: rgba(255, 255, 255, 0.14); outline: none; }'
     ];
 
     if (settings.amoledDark) {

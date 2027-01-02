@@ -114,7 +114,7 @@
       color: var(--fg);
       opacity: 0.9;
     }
-    .halo-badge {
+    .brand-badge {
       display: grid;
       place-items: center;
       width: 42px;

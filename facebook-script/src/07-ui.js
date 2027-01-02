@@ -62,7 +62,7 @@
           ev.stopPropagation();
           togglePanel();
         }
-      }, haloSvg(26), fabBadge);
+      }, gearSvg(24), fabBadge);
       navShadow.append(el('style', { text: NAV_BTN_CSS }), navBtn);
     }
     nav.prepend(navSlot);
@@ -370,6 +370,10 @@
       toggleCard('enablePiP',
         tr('Bật PiP bằng phím Q', 'Toggle PiP with Q'),
         tr('Nhấn Q để bật/tắt cửa sổ nổi và chặn tự tạm dừng khi cuộn đi.', 'Press Q to toggle Picture-in-Picture and block auto-pause on scroll.')),
+      toggleCard('downloadButton',
+        tr('Nút tải Video & Reels', 'Video & Reels download button'),
+        tr('Thêm nút tải vào thanh Like/Bình luận/Chia sẻ dưới video Bảng tin và cột nút bên phải Reels (bên thứ ba, có thể cần giải captcha nếu được yêu cầu).', 'Add a download button to the Like/Comment/Share bar under Feed videos and the right-side Reels column (third-party site).'),
+        () => syncDownloadButtons()),
       toggleCard('pauseOffscreen',
         tr('Tự dừng video khi cuộn qua', 'Pause offscreen videos'),
         tr('Tạm dừng video khi khuất hẳn khỏi màn hình.', 'Pause videos when they scroll completely out of view.')),
@@ -485,7 +489,7 @@
             { value: 'en', label: 'English' }
           ], () => applyUiLang()),
         el('div', { class: 'card col' },
-          el('div', { class: 'desc', text: tr('Mở nhanh: bấm nút Halo trên topbar hoặc giữ logo Facebook 0.5 giây.', 'Quick open: click the Halo button in the topbar or hold the Facebook logo for 0.5s.') }),
+          el('div', { class: 'desc', text: tr('Mở nhanh: bấm nút bánh răng trên topbar hoặc giữ logo Facebook 0.5 giây.', 'Quick open: click the gear button in the topbar or hold the Facebook logo for 0.5s.') }),
           el('div', { class: 'row' },
             el('button', {
               type: 'button', class: 'btn', text: tr('Xuất cấu hình (.json)', 'Export settings (.json)'),
@@ -587,6 +591,7 @@
       );
     }
     syncLeftSidebar();
+    refreshDownloadButtonLabels();
     renderTab();
   }
 
@@ -665,7 +670,7 @@
         el('div', { class: 'corner br' }),
         el('div', { class: 'hdr' },
           cornerDecorSvg(),
-          el('div', { class: 'halo-badge' }, haloSvg(28)),
+          el('div', { class: 'brand-badge' }, gearSvg(26)),
           el('div', { class: 'brand' },
             el('div', { class: 'brand-row' },
               el('h1', { id: 'pan-fb-adv-title', text: 'Facebook Advanced' }),

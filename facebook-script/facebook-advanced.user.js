@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Facebook Advanced
 // @namespace    https://github.com/Sang-gg
-// @version      1.3.5
+// @version      1.3.6
 // @description     Chặn quảng cáo/gợi ý/AI rác, khuếch đại âm lượng, PiP, mở rộng bình luận, làm sạch liên kết,...
 // @description:en  Block ads/suggested/AI posts, boost volume, PiP, auto-expand comments, clean links, and more.
 // @author       Pan
@@ -12,6 +12,7 @@
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_registerMenuCommand
+// @grant        GM_openInTab
 // @grant        unsafeWindow
 // @updateURL    https://raw.githubusercontent.com/Sang-gg/web-script/main/facebook-script/facebook-advanced.user.js
 // @downloadURL  https://raw.githubusercontent.com/Sang-gg/web-script/main/facebook-script/facebook-advanced.user.js
@@ -26,7 +27,7 @@
   if (window[INSTANCE]) return;
   window[INSTANCE] = true;
 
-  const VERSION = '1.3.5';
+  const VERSION = '1.3.6';
 
   const FB_CIRCLE_PATH = 'M20.181 35.87C29.094 34.791 36 27.202 36 18c0-9.941-8.059-18-18-18S0 8.059 0 18c0 8.442 5.811 15.526 13.652 17.471L14 34h5.5l.681 1.87Z';
   const FB_F_PATH = 'M13.651 35.471v-11.97H9.936V18h3.715v-2.37c0-6.127 2.772-8.964 8.784-8.964 1.138 0 3.103.223 3.91.446v4.983c-.425-.043-1.167-.065-2.081-.065-2.952 0-4.09 1.116-4.09 4.025V18h5.883l-1.008 5.5h-4.867v12.37a18.183 18.183 0 0 1-6.53-.399Z';
@@ -158,6 +159,7 @@
     playbackSpeed: 1.0,
     holdReel2x: true,
     enablePiP: true,
+    downloadButton: true,
     pauseOffscreen: false,
     keepControls: false,
     frameStepKeys: true,
@@ -339,37 +341,10 @@
     return node;
   }
 
-  // Biểu tượng Halo Ring (tham chiếu assets/hud/halo-ring.svg — Blue Archive)
   function svgEl(tag, attrs = {}) {
     const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
     for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
     return node;
-  }
-
-  // Biểu tượng Halo Reticle chuyển sang SVG từ ảnh của Pan (Blue Archive)
-  function haloSvg(size = 24) {
-    const svg = svgEl('svg', { viewBox: '0 0 128 128', width: size, height: size, fill: 'none', 'aria-hidden': 'true' });
-    svg.append(
-      // Vòng Halo trên (evenodd để lõi trong suốt)
-      svgEl('path', { fill: 'currentColor', 'fill-rule': 'evenodd', d: 'M25.5 26a38.5 7.8 0 1 0 77 0a38.5 7.8 0 1 0 -77 0ZM31.5 26a32.5 5.4 0 1 1 65 0a32.5 5.4 0 1 1 -65 0Z' }),
-      // 3 vòng tròn đồng tâm
-      svgEl('circle', { cx: 64, cy: 67, r: 33.8, stroke: 'currentColor', 'stroke-width': 2.2 }),
-      svgEl('circle', { cx: 64, cy: 67, r: 28.6, stroke: 'currentColor', 'stroke-width': 1.1, 'stroke-opacity': 0.9 }),
-      svgEl('circle', { cx: 64, cy: 67, r: 25.3, stroke: 'currentColor', 'stroke-width': 3.2 }),
-      // 4 mũi nhỏ chéo bên trong vòng tròn
-      svgEl('polygon', { fill: 'currentColor', points: '75.8,55.2 80.5,48.6 82.2,50.3' }),
-      svgEl('polygon', { fill: 'currentColor', points: '52.2,55.2 47.5,48.6 45.8,50.3' }),
-      svgEl('polygon', { fill: 'currentColor', points: '75.8,78.8 80.5,85.4 82.2,83.7' }),
-      svgEl('polygon', { fill: 'currentColor', points: '52.2,78.8 47.5,85.4 45.8,83.7' }),
-      // Ngôi sao 4 cánh trung tâm có lỗ tròn trong suốt (evenodd)
-      svgEl('path', { fill: 'currentColor', 'fill-rule': 'evenodd', d: 'M64 43 Q66.5 64.5 88 67 Q66.5 69.5 64 91 Q61.5 69.5 40 67 Q61.5 64.5 64 43 ZM64 62.6a4.4 4.4 0 1 0 0 8.8a4.4 4.4 0 1 0 0 -8.8Z' }),
-      // 4 gai tâm ngắm nhọn 4 hướng (đỉnh trên tách nhẹ qua vòng Halo)
-      svgEl('path', { fill: 'currentColor', d: 'M62.8 18.2L63.3 5.5L64 2L64.7 5.5L65.2 18.2ZM62.6 58L62.9 21.8L65.1 21.8L65.4 58Z' }),
-      svgEl('path', { fill: 'currentColor', d: 'M62.6 76L62.9 119.5L64 125.5L65.1 119.5L65.4 76Z' }),
-      svgEl('path', { fill: 'currentColor', d: 'M55 65.6L9.5 65.9L3 67L9.5 68.1L55 68.4Z' }),
-      svgEl('path', { fill: 'currentColor', d: 'M73 65.6L118.5 65.9L125 67L118.5 68.1L73 68.4Z' })
-    );
-    return svg;
   }
 
   // Họa tiết góc phải (tham chiếu assets/decorations/corner-decoration.svg)
@@ -385,7 +360,7 @@
     return svg;
   }
 
-  // 4 vạch hệ chiến đấu Blue Archive: Explosive / Piercing / Mystic / Sonic
+  // Explosive / Piercing / Mystic / Sonic
   function combatTypesSvg(width = 88) {
     const h = Math.round((width * 24) / 160);
     const svg = svgEl('svg', { viewBox: '0 0 160 24', width, height: h, fill: 'none', 'aria-hidden': 'true' });
@@ -394,6 +369,18 @@
       svgEl('polygon', { points: '48,4 78,4 70,20 40,20', fill: '#D89B2B' }),
       svgEl('polygon', { points: '86,4 116,4 108,20 78,20', fill: '#36A9E8' }),
       svgEl('polygon', { points: '124,4 154,4 146,20 116,20', fill: '#8D58C9' })
+    );
+    return svg;
+  }
+
+  function gearSvg(size = 24) {
+    const svg = svgEl('svg', { viewBox: '0 0 24 24', width: size, height: size, fill: 'none', 'aria-hidden': 'true' });
+    svg.append(
+      svgEl('path', {
+        fill: 'currentColor',
+        'fill-rule': 'evenodd',
+        d: 'M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z'
+      })
     );
     return svg;
   }
@@ -414,7 +401,14 @@
   function buildPageCss() {
     const rules = [
       // Ẩn bài viết đã lọc
-      '[data-pan-hidden] { display: none !important; }'
+      '[data-pan-hidden] { display: none !important; }',
+      // Nút tải Video & Reels gắn thẳng vào thanh hành động
+      '[data-pan-dl="feed"] { display: flex; flex: 0 0 auto; align-items: center; box-sizing: border-box; padding: 6px 0; height: 44px; }',
+      '[data-pan-dl="feed"] button { display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--secondary-icon, #b0b3b8); cursor: pointer; }',
+      '[data-pan-dl="feed"] button:hover, [data-pan-dl="feed"] button:focus-visible { background: rgba(255, 255, 255, 0.1); outline: none; }',
+      '[data-pan-dl="reel"] { display: flex; flex-direction: column; flex: 0 0 auto; align-items: center; justify-content: center; width: 48px; height: 48px; }',
+      '[data-pan-dl="reel"] button { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #ffffff; cursor: pointer; }',
+      '[data-pan-dl="reel"] button:hover, [data-pan-dl="reel"] button:focus-visible { background: rgba(255, 255, 255, 0.14); outline: none; }'
     ];
 
     if (settings.amoledDark) {
@@ -1150,7 +1144,7 @@
       if (c && c.state !== 'running') c.resume().catch(() => {});
     }
     if (!settings.holdReel2x || ev.button !== 0 || !location.pathname.startsWith('/reel')) return;
-    if (ev.target === uiHost || ev.target === navSlot || ev.target === leftToggleSlot || backdrop?.classList.contains('open')) return;
+    if (ev.target === uiHost || ev.target === navSlot || ev.target === leftToggleSlot || ev.target?.closest?.('[data-pan-dl]') || backdrop?.classList.contains('open')) return;
     if (ev.target?.closest?.('a, button, input, [role="button"], [role="slider"]')) return;
     const v = findActiveVideo();
     if (!v || v.paused) return;
@@ -1167,6 +1161,224 @@
   window.addEventListener('pointercancel', clearHold, { capture: true, passive: true });
   window.addEventListener('blur', clearHold);
   window.addEventListener('contextmenu', clearHold, true);
+
+  // Nút tải Video / Reels qua fsave.net (chỉ đặt ở thanh Like/Bình luận/Chia sẻ dưới video Bảng tin & cột nút bên phải Reels)
+  const DL_LIKE_RE = /^(?:(?:bày tỏ cảm xúc|react(?:\s+with)?|gỡ|remove)\s+)?(?:thích|like|love|yêu thích|haha|wow|sad|buồn|angry|phẫn nộ|care|thương thương)(?:[\s,:]|$)/i;
+  const DL_COMMENT_RE = /^(?:bình luận|comment)(?:[\s,:]|$)/i;
+  const DL_SHARE_RE = /^(?:chia sẻ|share)(?:[\s,:]|$)/i;
+  const DL_MORE_RE = /^(?:lựa chọn khác|more(?: options)?)$/i;
+  const fbidCache = new WeakMap();
+
+  function findVideoFbid(video) {
+    const src = video.currentSrc || video.src || '';
+    const cached = fbidCache.get(video);
+    if (cached && cached.src === src) return cached.id;
+
+    let id = null;
+    try {
+      const pageWin = typeof unsafeWindow !== 'undefined' && unsafeWindow ? unsafeWindow : window;
+      const pageDoc = pageWin.document || document;
+      const mount = pageDoc.querySelector('[id^="mount_"]');
+      const key = mount && Object.keys(mount).find((k) => k.startsWith('__reactContainer$'));
+      if (key) {
+        const stack = [mount[key]];
+        let visited = 0;
+        while (stack.length && visited < 60000) {
+          const fiber = stack.pop();
+          visited++;
+          if (!fiber) continue;
+          const sn = fiber.stateNode;
+          if (sn && sn.tagName === 'VIDEO' && (sn === video || video.isSameNode?.(sn))) {
+            let cur = fiber.return;
+            for (let i = 0; i < 6 && cur; i++, cur = cur.return) {
+              const vid = cur.memoizedProps?.coreVideoPlayerMetaData?.videoFBID;
+              if (vid) { id = String(vid); break; }
+            }
+            break;
+          }
+          if (fiber.sibling) stack.push(fiber.sibling);
+          if (fiber.child) stack.push(fiber.child);
+        }
+      }
+    } catch (err) { log('Fiber lookup lỗi:', err); }
+
+    fbidCache.set(video, { src, id });
+    return id;
+  }
+
+  function findVideoLinkUrl(video) {
+    let cur = video.parentElement;
+    for (let i = 0; i < 10 && cur; i++, cur = cur.parentElement) {
+      if (cur.matches?.('[role="main"], body')) break;
+      const link = cur.querySelector?.('a[href*="/reel/"], a[href*="/videos/"], a[href*="/watch/?"]');
+      const href = link?.getAttribute('href') || '';
+      const rm = href.match(/\/reel\/(\d+)/);
+      if (rm) return `https://www.facebook.com/reel/${rm[1]}/`;
+      const vm = href.match(/\/videos\/(?:[^/?#]+\/)?(\d+)/);
+      if (vm) return `https://www.facebook.com/watch/?v=${vm[1]}`;
+      const wm = href.match(/\/watch\/?\?[^#]*\bv=(\d+)/);
+      if (wm) return `https://www.facebook.com/watch/?v=${wm[1]}`;
+      if (cur.matches?.('[aria-posinset]')) break;
+    }
+    return null;
+  }
+
+  function getVideoDownloadUrl(video) {
+    if (!video) return null;
+    const isReelPage = location.pathname.startsWith('/reel/');
+    const id = findVideoFbid(video);
+    if (id) {
+      if (isReelPage) return `https://www.facebook.com/reel/${id}/`;
+      const post = video.closest?.('[aria-posinset]');
+      if (post?.querySelector?.(`a[href*="/reel/${id}"]`)) {
+        return `https://www.facebook.com/reel/${id}/`;
+      }
+      return `https://www.facebook.com/watch/?v=${id}`;
+    }
+
+    const fromLink = findVideoLinkUrl(video);
+    if (fromLink) return fromLink;
+
+    const rPath = location.pathname.match(/^\/reel\/(\d+)/);
+    if (rPath) return `https://www.facebook.com/reel/${rPath[1]}/`;
+    if (location.pathname === '/watch') {
+      const v = new URLSearchParams(location.search).get('v');
+      if (v && /^\d+$/.test(v)) return `https://www.facebook.com/watch/?v=${v}`;
+    }
+    const vPath = location.pathname.match(/\/videos\/(?:[^/]+\/)?(\d+)/);
+    if (vPath) return `https://www.facebook.com/watch/?v=${vPath[1]}`;
+    return null;
+  }
+
+  function openFsaveDownload(video) {
+    const videoUrl = getVideoDownloadUrl(video);
+    if (!videoUrl) {
+      showToast(tr('Không lấy được link video này.', 'Could not get this video link.'));
+      return;
+    }
+    const target = `https://fsave.net/${getLang() === 'en' ? 'en' : 'vi'}#url=${encodeURIComponent(videoUrl)}`;
+    log('Tải qua fsave.net:', videoUrl);
+    try {
+      if (typeof GM_openInTab === 'function') {
+        GM_openInTab(target, { active: true, insert: true, setParent: true });
+        return;
+      }
+    } catch { /* fallback */ }
+    window.open(target, '_blank', 'noopener');
+  }
+
+  function downloadIconSvg(size) {
+    const svg = svgEl('svg', {
+      viewBox: '0 0 24 24', width: size, height: size,
+      fill: 'none', stroke: 'currentColor', 'stroke-width': 2,
+      'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true'
+    });
+    svg.append(
+      svgEl('path', { d: 'M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5' }),
+      svgEl('path', { d: 'M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2' })
+    );
+    return svg;
+  }
+
+  function createDlItem(kind, getVideo) {
+    const label = tr('Tải video (fsave.net)', 'Download video (fsave.net)');
+    const btn = el('button', {
+      type: 'button',
+      title: label,
+      'aria-label': label,
+      onclick: (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        openFsaveDownload(getVideo());
+      }
+    }, downloadIconSvg(kind === 'reel' ? 24 : 20));
+    return el('div', { dataset: { panDl: kind } }, btn);
+  }
+
+  function hasActionBtn(container, re) {
+    for (const b of container.querySelectorAll('[role="button"][aria-label]')) {
+      if (b.closest('[role="toolbar"]')) continue;
+      if (re.test(b.getAttribute('aria-label') || '')) return true;
+    }
+    return false;
+  }
+
+  function findFeedVideoBar(post) {
+    for (const shareBtn of post.querySelectorAll('[role="button"][aria-label]')) {
+      if (shareBtn.closest('[aria-posinset]') !== post) continue;
+      if (!DL_SHARE_RE.test(shareBtn.getAttribute('aria-label') || '')) continue;
+      let cur = shareBtn.parentElement;
+      for (let i = 0; i < 6 && cur && cur !== post; i++, cur = cur.parentElement) {
+        if (getComputedStyle(cur).flexDirection !== 'row') continue;
+        if (cur.children.length < 3) continue;
+        if (!hasActionBtn(cur, DL_LIKE_RE) || !hasActionBtn(cur, DL_COMMENT_RE)) continue;
+        let shareWrap = shareBtn;
+        while (shareWrap.parentElement && shareWrap.parentElement !== cur) shareWrap = shareWrap.parentElement;
+        if (shareWrap.parentElement === cur) return { bar: cur, shareWrap };
+      }
+    }
+    return null;
+  }
+
+  function findReelVideoFromCol(col) {
+    let cur = col.parentElement;
+    for (let i = 0; i < 10 && cur && cur !== document.body; i++, cur = cur.parentElement) {
+      const vids = cur.querySelectorAll('video');
+      if (vids.length === 1) return vids[0];
+      if (vids.length > 1) break;
+    }
+    return null;
+  }
+
+  function removeDownloadButtons() {
+    for (const node of document.querySelectorAll('[data-pan-dl]')) node.remove();
+  }
+
+  function refreshDownloadButtonLabels() {
+    const label = tr('Tải video (fsave.net)', 'Download video (fsave.net)');
+    for (const btn of document.querySelectorAll('[data-pan-dl] button')) {
+      btn.title = label;
+      btn.setAttribute('aria-label', label);
+    }
+  }
+
+  function syncDownloadButtons() {
+    if (!settings.downloadButton) {
+      removeDownloadButtons();
+      return;
+    }
+
+    // 1. Thanh Like / Bình luận / Chia sẻ dưới bài video Bảng tin
+    for (const post of document.querySelectorAll('[aria-posinset]:not([data-pan-hidden])')) {
+      if (!post.querySelector('video')) {
+        post.querySelector('[data-pan-dl="feed"]')?.remove();
+        continue;
+      }
+      if (post.querySelector('[data-pan-dl="feed"]')) continue;
+      const found = findFeedVideoBar(post);
+      if (!found) continue;
+      const item = createDlItem('feed', () => post.querySelector('video'));
+      found.bar.insertBefore(item, found.shareWrap.nextSibling);
+    }
+
+    // 2. Cột nút dọc bên phải trên trang Reels
+    if (!location.pathname.startsWith('/reel/')) return;
+    for (const moreBtn of document.querySelectorAll('[role="button"][aria-label]')) {
+      if (moreBtn.closest('[role="banner"]')) continue;
+      if (!DL_MORE_RE.test(moreBtn.getAttribute('aria-label') || '')) continue;
+      let cur = moreBtn.parentElement;
+      for (let i = 0; i < 5 && cur && cur !== document.body; i++, cur = cur.parentElement) {
+        if (getComputedStyle(cur).flexDirection !== 'column') continue;
+        if (cur.children.length < 4) continue;
+        if (!hasActionBtn(cur, DL_LIKE_RE) || !hasActionBtn(cur, DL_COMMENT_RE) || !hasActionBtn(cur, DL_SHARE_RE)) continue;
+        if (cur.getBoundingClientRect().height <= 0) break;
+        if (cur.querySelector('[data-pan-dl="reel"]')) break;
+        const col = cur;
+        col.appendChild(createDlItem('reel', () => findReelVideoFromCol(col) || findActiveVideo()));
+        break;
+      }
+    }
+  }
 
   const COMMENT_TRIGGERS = ['most relevant', 'phù hợp nhất', 'top comments', 'bình luận hàng đầu'];
   const COMMENT_TARGETS = ['all comments', 'tất cả bình luận'];
@@ -1500,7 +1712,7 @@
       color: var(--fg);
       opacity: 0.9;
     }
-    .halo-badge {
+    .brand-badge {
       display: grid;
       place-items: center;
       width: 42px;
@@ -1916,7 +2128,7 @@
           ev.stopPropagation();
           togglePanel();
         }
-      }, haloSvg(26), fabBadge);
+      }, gearSvg(24), fabBadge);
       navShadow.append(el('style', { text: NAV_BTN_CSS }), navBtn);
     }
     nav.prepend(navSlot);
@@ -2224,6 +2436,10 @@
       toggleCard('enablePiP',
         tr('Bật PiP bằng phím Q', 'Toggle PiP with Q'),
         tr('Nhấn Q để bật/tắt cửa sổ nổi và chặn tự tạm dừng khi cuộn đi.', 'Press Q to toggle Picture-in-Picture and block auto-pause on scroll.')),
+      toggleCard('downloadButton',
+        tr('Nút tải Video & Reels', 'Video & Reels download button'),
+        tr('Thêm nút tải vào thanh Like/Bình luận/Chia sẻ dưới video Bảng tin và cột nút bên phải Reels (bên thứ ba, có thể cần giải captcha nếu được yêu cầu).', 'Add a download button to the Like/Comment/Share bar under Feed videos and the right-side Reels column (third-party site).'),
+        () => syncDownloadButtons()),
       toggleCard('pauseOffscreen',
         tr('Tự dừng video khi cuộn qua', 'Pause offscreen videos'),
         tr('Tạm dừng video khi khuất hẳn khỏi màn hình.', 'Pause videos when they scroll completely out of view.')),
@@ -2339,7 +2555,7 @@
             { value: 'en', label: 'English' }
           ], () => applyUiLang()),
         el('div', { class: 'card col' },
-          el('div', { class: 'desc', text: tr('Mở nhanh: bấm nút Halo trên topbar hoặc giữ logo Facebook 0.5 giây.', 'Quick open: click the Halo button in the topbar or hold the Facebook logo for 0.5s.') }),
+          el('div', { class: 'desc', text: tr('Mở nhanh: bấm nút bánh răng trên topbar hoặc giữ logo Facebook 0.5 giây.', 'Quick open: click the gear button in the topbar or hold the Facebook logo for 0.5s.') }),
           el('div', { class: 'row' },
             el('button', {
               type: 'button', class: 'btn', text: tr('Xuất cấu hình (.json)', 'Export settings (.json)'),
@@ -2441,6 +2657,7 @@
       );
     }
     syncLeftSidebar();
+    refreshDownloadButtonLabels();
     renderTab();
   }
 
@@ -2519,7 +2736,7 @@
         el('div', { class: 'corner br' }),
         el('div', { class: 'hdr' },
           cornerDecorSvg(),
-          el('div', { class: 'halo-badge' }, haloSvg(28)),
+          el('div', { class: 'brand-badge' }, gearSvg(26)),
           el('div', { class: 'brand' },
             el('div', { class: 'brand-row' },
               el('h1', { id: 'pan-fb-adv-title', text: 'Facebook Advanced' }),
@@ -2610,6 +2827,7 @@
       syncLeftSidebar();
       scanFeed();
       scanVideos();
+      syncDownloadButtons();
       if (settings.allComments) runAllComments();
     }, 300);
   }
@@ -2617,6 +2835,7 @@
   listeners.add(() => {
     applyPageCss();
     syncLeftSidebar();
+    syncDownloadButtons();
     if (settings.blockStorySeen) installStorySeenBlocker();
     updateGainValue();
     scheduleScan();

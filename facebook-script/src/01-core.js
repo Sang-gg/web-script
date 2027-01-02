@@ -20,6 +20,7 @@
     playbackSpeed: 1.0,
     holdReel2x: true,
     enablePiP: true,
+    downloadButton: true,
     pauseOffscreen: false,
     keepControls: false,
     frameStepKeys: true,
@@ -201,37 +202,10 @@
     return node;
   }
 
-  // Biểu tượng Halo Ring (tham chiếu assets/hud/halo-ring.svg — Blue Archive)
   function svgEl(tag, attrs = {}) {
     const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
     for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
     return node;
-  }
-
-  // Biểu tượng Halo Reticle chuyển sang SVG từ ảnh của Pan (Blue Archive)
-  function haloSvg(size = 24) {
-    const svg = svgEl('svg', { viewBox: '0 0 128 128', width: size, height: size, fill: 'none', 'aria-hidden': 'true' });
-    svg.append(
-      // Vòng Halo trên (evenodd để lõi trong suốt)
-      svgEl('path', { fill: 'currentColor', 'fill-rule': 'evenodd', d: 'M25.5 26a38.5 7.8 0 1 0 77 0a38.5 7.8 0 1 0 -77 0ZM31.5 26a32.5 5.4 0 1 1 65 0a32.5 5.4 0 1 1 -65 0Z' }),
-      // 3 vòng tròn đồng tâm
-      svgEl('circle', { cx: 64, cy: 67, r: 33.8, stroke: 'currentColor', 'stroke-width': 2.2 }),
-      svgEl('circle', { cx: 64, cy: 67, r: 28.6, stroke: 'currentColor', 'stroke-width': 1.1, 'stroke-opacity': 0.9 }),
-      svgEl('circle', { cx: 64, cy: 67, r: 25.3, stroke: 'currentColor', 'stroke-width': 3.2 }),
-      // 4 mũi nhỏ chéo bên trong vòng tròn
-      svgEl('polygon', { fill: 'currentColor', points: '75.8,55.2 80.5,48.6 82.2,50.3' }),
-      svgEl('polygon', { fill: 'currentColor', points: '52.2,55.2 47.5,48.6 45.8,50.3' }),
-      svgEl('polygon', { fill: 'currentColor', points: '75.8,78.8 80.5,85.4 82.2,83.7' }),
-      svgEl('polygon', { fill: 'currentColor', points: '52.2,78.8 47.5,85.4 45.8,83.7' }),
-      // Ngôi sao 4 cánh trung tâm có lỗ tròn trong suốt (evenodd)
-      svgEl('path', { fill: 'currentColor', 'fill-rule': 'evenodd', d: 'M64 43 Q66.5 64.5 88 67 Q66.5 69.5 64 91 Q61.5 69.5 40 67 Q61.5 64.5 64 43 ZM64 62.6a4.4 4.4 0 1 0 0 8.8a4.4 4.4 0 1 0 0 -8.8Z' }),
-      // 4 gai tâm ngắm nhọn 4 hướng (đỉnh trên tách nhẹ qua vòng Halo)
-      svgEl('path', { fill: 'currentColor', d: 'M62.8 18.2L63.3 5.5L64 2L64.7 5.5L65.2 18.2ZM62.6 58L62.9 21.8L65.1 21.8L65.4 58Z' }),
-      svgEl('path', { fill: 'currentColor', d: 'M62.6 76L62.9 119.5L64 125.5L65.1 119.5L65.4 76Z' }),
-      svgEl('path', { fill: 'currentColor', d: 'M55 65.6L9.5 65.9L3 67L9.5 68.1L55 68.4Z' }),
-      svgEl('path', { fill: 'currentColor', d: 'M73 65.6L118.5 65.9L125 67L118.5 68.1L73 68.4Z' })
-    );
-    return svg;
   }
 
   // Họa tiết góc phải (tham chiếu assets/decorations/corner-decoration.svg)
@@ -256,6 +230,18 @@
       svgEl('polygon', { points: '48,4 78,4 70,20 40,20', fill: '#D89B2B' }),
       svgEl('polygon', { points: '86,4 116,4 108,20 78,20', fill: '#36A9E8' }),
       svgEl('polygon', { points: '124,4 154,4 146,20 116,20', fill: '#8D58C9' })
+    );
+    return svg;
+  }
+
+  function gearSvg(size = 24) {
+    const svg = svgEl('svg', { viewBox: '0 0 24 24', width: size, height: size, fill: 'none', 'aria-hidden': 'true' });
+    svg.append(
+      svgEl('path', {
+        fill: 'currentColor',
+        'fill-rule': 'evenodd',
+        d: 'M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z'
+      })
     );
     return svg;
   }

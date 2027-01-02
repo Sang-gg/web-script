@@ -10,7 +10,7 @@ Mấy userscript cá nhân tôi viết để dùng Facebook và YouTube trên tr
 
 | Nền tảng | Script | Phiên bản | Tóm tắt | Cài đặt |
 | --- | --- | --- | --- | --- |
-| Facebook | [Facebook Advanced](#facebook-advanced) | `1.3.5` | Lọc bảng tin và cột phải, đổi logo và favicon, thu gọn thanh trái, ẩn thanh phải, khuếch đại âm lượng, PiP, tự chọn tất cả bình luận, làm sạch link, song ngữ VI/EN | [Cài đặt](https://raw.githubusercontent.com/Sang-gg/web-script/main/facebook-script/facebook-advanced.user.js) |
+| Facebook | [Facebook Advanced](#facebook-advanced) | `1.3.6` | Lọc bảng tin và cột phải, đổi logo và favicon, thu gọn thanh trái, ẩn thanh phải, khuếch đại âm lượng, PiP, nút tải Video/Reels qua `fsave.net`, tự chọn tất cả bình luận, làm sạch link, song ngữ VI/EN | [Cài đặt](https://raw.githubusercontent.com/Sang-gg/web-script/main/facebook-script/facebook-advanced.user.js) |
 | YouTube | [YouTube Premium](#youtube-premium) | `3.5.0` | Giao diện kiểu Premium ở phía trình duyệt, mini player, PiP, tăng âm lượng, chỉnh tốc độ | [Cài đặt](https://raw.githubusercontent.com/Sang-gg/web-script/main/youtube-script/youtube-premium.user.js) |
 | YouTube | [Ad Skip + SponsorBlock](#ad-skip--sponsorblock) | `2.3.0` | Bỏ qua quảng cáo, xoá popup anti-adblock, tích hợp SponsorBlock | [Cài đặt](https://raw.githubusercontent.com/Sang-gg/web-script/main/youtube-script/youtube-adskip-sponsorblock.user.js) |
 | YouTube | [Trình tải video](#trình-tải-video) | `2.0.1` | Thêm nút trên video và Shorts để mở `app.ytsave.to` kèm link sẵn | [Cài đặt](https://raw.githubusercontent.com/Sang-gg/web-script/main/youtube-script/youtube-downloader.user.js) |
@@ -20,7 +20,7 @@ Các script chạy độc lập nhau, thích cái nào thì cài cái đó. Tôi
 
 ## Facebook Advanced
 
-Panel cài đặt dùng giao diện tối kiểu Blue Archive, hiển thị trong Shadow DOM. Có 3 cách mở: bấm nút Halo ở góc trên bên phải thanh topbar (cạnh Menu, Messenger, Thông báo, Tài khoản; có badge đếm số mục đã ẩn trong phiên, bấm `Esc` để đóng), nhấn giữ logo Facebook khoảng 0.5 giây, hoặc chọn "Facebook Advanced" trong menu Tampermonkey/Violentmonkey.
+Panel cài đặt dùng giao diện tối kiểu Blue Archive, hiển thị trong Shadow DOM. Có 3 cách mở: bấm nút bánh răng ở góc trên bên phải thanh topbar (cạnh Menu, Messenger, Thông báo, Tài khoản; có badge đếm số mục đã ẩn trong phiên, bấm `Esc` để đóng), nhấn giữ logo Facebook khoảng 0.5 giây, hoặc chọn "Facebook Advanced" trong menu Tampermonkey/Violentmonkey.
 
 Phím tắt khi xem video: `Q` để bật/tắt PiP, `,` và `.` để tua lùi/tiến từng khung hình lúc tạm dừng, giữ chuột hơn 300ms ở vùng trống trên Reels để tua 2x.
 
@@ -37,6 +37,7 @@ Phím tắt khi xem video: `Q` để bật/tắt PiP, `,` và `.` để tua lùi
 - Khuếch đại âm lượng `1.0x–4.0x` bằng Web Audio kèm limiter chống méo, hỗ trợ `srcObject`, `MediaSourceHandle`, `MediaSource`, `ManagedMediaSource`, `Blob` và `MediaStream`. Mặc định tắt để khỏi đụng nếu bạn còn bật script tăng âm riêng.
 - Cố định tốc độ phát (`0.5x–3.0x`), giữ chuột trên Reels để tua 2x, tự dừng video khi cuộn qua, luôn hiện thanh điều khiển video, tua từng khung hình.
 - PiP (`Q`) chặn Facebook tự tạm dừng video khi cuộn đi hoặc chuyển tab.
+- Nút tải Video và Reels ở 2 vị trí (thanh Like/Bình luận/Chia sẻ dưới bài video Bảng tin và cột nút dọc bên phải Reels): đọc `videoFBID` từ React fiber hoặc link `/reel/` / `/videos/` rồi mở `fsave.net/vi#url=...` (hoặc `/en#url=...`) để tự điền và gửi form (phụ thuộc trang bên thứ ba, có thể yêu cầu captcha).
 
 ### Riêng tư và bình luận
 

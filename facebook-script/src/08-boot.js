@@ -60,6 +60,7 @@
       syncLeftSidebar();
       scanFeed();
       scanVideos();
+      syncDownloadButtons();
       if (settings.allComments) runAllComments();
     }, 300);
   }
@@ -67,6 +68,7 @@
   listeners.add(() => {
     applyPageCss();
     syncLeftSidebar();
+    syncDownloadButtons();
     if (settings.blockStorySeen) installStorySeenBlocker();
     updateGainValue();
     scheduleScan();
