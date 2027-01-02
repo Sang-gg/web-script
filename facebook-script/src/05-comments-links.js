@@ -78,18 +78,39 @@
   // Chặn gửi trạng thái "Đã xem" Story Facebook qua fetch / XHR / sendBeacon
   const STORY_SEEN_RE = /stories_?(?:reader_?)?update_?seen_?state/i;
 
+  function warnUnknownStorySeen(url, text) {
+    if (!settings.debug || !text) return;
+    if (/stor(?:y|ies)/i.test(text) && /seen/i.test(text) && !STORY_SEEN_RE.test(text)) {
+      log('Cảnh báo: request GraphQL có dấu hiệu Story seen nhưng chưa khớp STORY_SEEN_RE:', url, String(text).slice(0, 160));
+    }
+  }
+
   function isStorySeenRequest(url, body) {
     const href = typeof url === 'string' ? url : url?.href;
-    if (typeof href === 'string' && STORY_SEEN_RE.test(href)) return true;
+    if (typeof href === 'string') {
+      if (STORY_SEEN_RE.test(href)) return true;
+      if (/graphql/i.test(href)) warnUnknownStorySeen(href, href);
+    }
     if (!body) return false;
-    if (typeof body === 'string') return STORY_SEEN_RE.test(body);
+    const isGraphql = typeof href === 'string' && /graphql/i.test(href);
+    if (typeof body === 'string') {
+      if (STORY_SEEN_RE.test(body)) return true;
+      if (isGraphql) warnUnknownStorySeen(href, body);
+      return false;
+    }
     try {
       if (typeof body.get === 'function') {
         const friendly = body.get('fb_api_req_friendly_name');
-        if (friendly != null && STORY_SEEN_RE.test(String(friendly))) return true;
+        if (friendly != null) {
+          const name = String(friendly);
+          if (STORY_SEEN_RE.test(name)) return true;
+          if (isGraphql) warnUnknownStorySeen(href, name);
+        }
         if (typeof body.entries === 'function') {
           for (const [, v] of body.entries()) {
-            if (typeof v === 'string' && STORY_SEEN_RE.test(v)) return true;
+            if (typeof v !== 'string') continue;
+            if (STORY_SEEN_RE.test(v)) return true;
+            if (isGraphql) warnUnknownStorySeen(href, v);
           }
         }
         return false;
@@ -98,7 +119,9 @@
         const bytes = ArrayBuffer.isView(body)
           ? new Uint8Array(body.buffer, body.byteOffset, Math.min(body.byteLength, 16384))
           : new Uint8Array(body, 0, Math.min(body.byteLength, 16384));
-        return STORY_SEEN_RE.test(new TextDecoder('utf-8', { fatal: false }).decode(bytes));
+        const decoded = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+        if (STORY_SEEN_RE.test(decoded)) return true;
+        if (isGraphql) warnUnknownStorySeen(href, decoded);
       }
     } catch { /* ignore unreadable body */ }
     return false;

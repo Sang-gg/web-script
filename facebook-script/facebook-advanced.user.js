@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Facebook Advanced
 // @namespace    https://github.com/Sang-gg
-// @version      1.3.4
+// @version      1.3.5
 // @description     Chặn quảng cáo/gợi ý/AI rác, khuếch đại âm lượng, PiP, mở rộng bình luận, làm sạch liên kết,...
 // @description:en  Block ads/suggested/AI posts, boost volume, PiP, auto-expand comments, clean links, and more.
 // @author       Pan
@@ -26,7 +26,7 @@
   if (window[INSTANCE]) return;
   window[INSTANCE] = true;
 
-  const VERSION = '1.3.4';
+  const VERSION = '1.3.5';
 
   const FB_CIRCLE_PATH = 'M20.181 35.87C29.094 34.791 36 27.202 36 18c0-9.941-8.059-18-18-18S0 8.059 0 18c0 8.442 5.811 15.526 13.652 17.471L14 34h5.5l.681 1.87Z';
   const FB_F_PATH = 'M13.651 35.471v-11.97H9.936V18h3.715v-2.37c0-6.127 2.772-8.964 8.784-8.964 1.138 0 3.103.223 3.91.446v4.983c-.425-.043-1.167-.065-2.081-.065-2.952 0-4.09 1.116-4.09 4.025V18h5.883l-1.008 5.5h-4.867v12.37a18.183 18.183 0 0 1-6.53-.399Z';
@@ -609,6 +609,10 @@
   let inspectedPosts = new WeakSet();
   let postAttempts = new WeakMap();
   const expandedButtons = new WeakSet();
+  let checkedPostButtons = new WeakMap();
+  let checkedReplyButtons = new WeakMap();
+  let checkedActiveDots = new WeakMap();
+  let useResolveCache = new Map();
   let compiledKeywords = [];
   let keywordsCache = null;
   let widerApplied = false;
@@ -664,15 +668,25 @@
         const id = ref.slice(1);
         if (!id || seen.has(id)) continue;
         seen.add(id);
-        const target = document.getElementById(id);
-        if (!target) continue;
-        const uses = target.localName === 'use' ? [target] : target.querySelectorAll('use');
-        if (target.localName === 'text' || (!uses.length && target.textContent)) {
-          out.push(target.textContent);
+        let entry = useResolveCache.get(id);
+        if (entry === undefined) {
+          const target = document.getElementById(id);
+          if (!target) {
+            entry = null;
+          } else {
+            const uses = target.localName === 'use' ? [target] : target.querySelectorAll('use');
+            const text = (target.localName === 'text' || (!uses.length && target.textContent)) ? target.textContent : null;
+            const nextRefs = [];
+            for (const inner of uses) {
+              nextRefs.push(inner.getAttribute('href') || inner.getAttribute('xlink:href') || '');
+            }
+            entry = { text, nextRefs };
+          }
+          useResolveCache.set(id, entry);
         }
-        for (const inner of uses) {
-          next.push(inner.getAttribute('href') || inner.getAttribute('xlink:href') || '');
-        }
+        if (!entry) continue;
+        if (entry.text) out.push(entry.text);
+        if (entry.nextRefs.length) next.push(...entry.nextRefs);
       }
       queue = next;
     }
@@ -759,7 +773,12 @@
     return null;
   }
 
+  const POST_BTN_SEL = '[aria-posinset]:not([data-pan-hidden]) :is([role="button"], button), [role="feed"] :is([role="button"], button)';
+  const REPLY_BTN_SEL_HOME = '[aria-posinset]:not([data-pan-hidden]) :is([role="button"], button), [role="feed"] :is([role="button"], button), [role="dialog"] :is([role="button"], button), [role="complementary"]:not([data-pan-hidden]) :is([role="button"], button)';
+  const REPLY_BTN_SEL_ALL = `${REPLY_BTN_SEL_HOME}, [role="main"] :is([role="button"], button)`;
+
   function scanFeed() {
+    useResolveCache.clear();
     let statsDirty = false;
     const posts = document.querySelectorAll('[aria-posinset], [role="feed"] > div');
     for (const post of posts) {
@@ -785,12 +804,18 @@
     }
 
     if (settings.autoExpandPosts) {
-      const postBtns = document.querySelectorAll('[aria-posinset] :is([role="button"], button), [role="feed"] :is([role="button"], button)');
+      const postBtns = document.querySelectorAll(POST_BTN_SEL);
       for (const btn of postBtns) {
-        if (expandedButtons.has(btn) || btn.closest('[data-pan-hidden]')) continue;
-        const txt = normalizeLabel(btn.textContent);
-        if (!txt || txt.length > 40) continue;
-        if (EXPAND_POST_LABELS.includes(txt) && visibleArea(btn) > 0) {
+        if (expandedButtons.has(btn)) continue;
+        const raw = btn.textContent || '';
+        if (checkedPostButtons.get(btn) === raw) continue;
+        if (btn.closest('[data-pan-hidden]')) continue;
+        const txt = normalizeLabel(raw);
+        if (!txt || txt.length > 40 || !EXPAND_POST_LABELS.includes(txt)) {
+          checkedPostButtons.set(btn, raw);
+          continue;
+        }
+        if (visibleArea(btn) > 0) {
           expandedButtons.add(btn);
           btn.click();
         }
@@ -798,12 +823,18 @@
     }
 
     if (settings.autoExpandReplies) {
-      const replyBtns = document.querySelectorAll('[aria-posinset] :is([role="button"], button), [role="feed"] :is([role="button"], button), [role="dialog"] :is([role="button"], button), [role="complementary"] :is([role="button"], button), [role="main"] :is([role="button"], button)');
+      const replyBtns = document.querySelectorAll(isHomePage() ? REPLY_BTN_SEL_HOME : REPLY_BTN_SEL_ALL);
       for (const btn of replyBtns) {
-        if (expandedButtons.has(btn) || btn.closest('[data-pan-hidden], [role="navigation"], [role="banner"]')) continue;
-        const txt = (btn.textContent || '').replace(/[\u00a0\u200b-\u200f\u2060\ufeff]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
-        if (!txt || txt.length > 120) continue;
-        if (EXPAND_REPLY_RE.test(txt) && visibleArea(btn) > 0) {
+        if (expandedButtons.has(btn)) continue;
+        const raw = btn.textContent || '';
+        if (checkedReplyButtons.get(btn) === raw) continue;
+        if (btn.closest('[data-pan-hidden], [role="navigation"], [role="banner"]')) continue;
+        const txt = raw.replace(/[\u00a0\u200b-\u200f\u2060\ufeff]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+        if (!txt || txt.length > 120 || !EXPAND_REPLY_RE.test(txt)) {
+          checkedReplyButtons.set(btn, raw);
+          continue;
+        }
+        if (visibleArea(btn) > 0) {
           expandedButtons.add(btn);
           btn.click();
         }
@@ -848,17 +879,24 @@
     }
     activeDotsApplied = true;
     for (const dot of document.querySelectorAll('span[data-visualcompletion="ignore"], div[data-visualcompletion="ignore"]')) {
-      if (dot.hasAttribute('data-pan-active-dot') || dot.closest?.('[data-pan-active-dot]')) continue;
-      if (dot.querySelector('a, img, video, [role="link"], span[data-visualcompletion="ignore"], div[data-visualcompletion="ignore"]')) continue;
-      const txt = (dot.textContent || '').trim().toLowerCase();
-      if (!txt || txt.length > 80) continue;
-      if (ACTIVE_DOT_LABELS.some((l) => txt.includes(l))) {
-        const wrap = dot.parentElement;
-        if (wrap && (wrap.textContent || '').trim().length <= 80 && !wrap.querySelector('a, img, video, [role="link"]')) {
-          wrap.setAttribute('data-pan-active-dot', '');
-        } else {
-          dot.setAttribute('data-pan-active-dot', '');
-        }
+      if (dot.hasAttribute('data-pan-active-dot')) continue;
+      const raw = dot.textContent || '';
+      if (!raw || raw.length > 80 || checkedActiveDots.get(dot) === raw) continue;
+      if (dot.closest?.('[data-pan-active-dot]')) continue;
+      if (dot.querySelector('a, img, video, [role="link"], span[data-visualcompletion="ignore"], div[data-visualcompletion="ignore"]')) {
+        checkedActiveDots.set(dot, raw);
+        continue;
+      }
+      const txt = raw.trim().toLowerCase();
+      if (!txt || !ACTIVE_DOT_LABELS.some((l) => txt.includes(l))) {
+        checkedActiveDots.set(dot, raw);
+        continue;
+      }
+      const wrap = dot.parentElement;
+      if (wrap && (wrap.textContent || '').trim().length <= 80 && !wrap.querySelector('a, img, video, [role="link"]')) {
+        wrap.setAttribute('data-pan-active-dot', '');
+      } else {
+        dot.setAttribute('data-pan-active-dot', '');
       }
     }
   }
@@ -924,6 +962,10 @@
     document.querySelectorAll('[data-pan-hidden]').forEach((n) => n.removeAttribute('data-pan-hidden'));
     inspectedPosts = new WeakSet();
     postAttempts = new WeakMap();
+    checkedPostButtons = new WeakMap();
+    checkedReplyButtons = new WeakMap();
+    checkedActiveDots = new WeakMap();
+    useResolveCache.clear();
     for (const k of Object.keys(stats)) stats[k] = 0;
     updateBadge();
     updateStatsView();
@@ -1206,18 +1248,39 @@
   // Chặn gửi trạng thái "Đã xem" Story Facebook qua fetch / XHR / sendBeacon
   const STORY_SEEN_RE = /stories_?(?:reader_?)?update_?seen_?state/i;
 
+  function warnUnknownStorySeen(url, text) {
+    if (!settings.debug || !text) return;
+    if (/stor(?:y|ies)/i.test(text) && /seen/i.test(text) && !STORY_SEEN_RE.test(text)) {
+      log('Cảnh báo: request GraphQL có dấu hiệu Story seen nhưng chưa khớp STORY_SEEN_RE:', url, String(text).slice(0, 160));
+    }
+  }
+
   function isStorySeenRequest(url, body) {
     const href = typeof url === 'string' ? url : url?.href;
-    if (typeof href === 'string' && STORY_SEEN_RE.test(href)) return true;
+    if (typeof href === 'string') {
+      if (STORY_SEEN_RE.test(href)) return true;
+      if (/graphql/i.test(href)) warnUnknownStorySeen(href, href);
+    }
     if (!body) return false;
-    if (typeof body === 'string') return STORY_SEEN_RE.test(body);
+    const isGraphql = typeof href === 'string' && /graphql/i.test(href);
+    if (typeof body === 'string') {
+      if (STORY_SEEN_RE.test(body)) return true;
+      if (isGraphql) warnUnknownStorySeen(href, body);
+      return false;
+    }
     try {
       if (typeof body.get === 'function') {
         const friendly = body.get('fb_api_req_friendly_name');
-        if (friendly != null && STORY_SEEN_RE.test(String(friendly))) return true;
+        if (friendly != null) {
+          const name = String(friendly);
+          if (STORY_SEEN_RE.test(name)) return true;
+          if (isGraphql) warnUnknownStorySeen(href, name);
+        }
         if (typeof body.entries === 'function') {
           for (const [, v] of body.entries()) {
-            if (typeof v === 'string' && STORY_SEEN_RE.test(v)) return true;
+            if (typeof v !== 'string') continue;
+            if (STORY_SEEN_RE.test(v)) return true;
+            if (isGraphql) warnUnknownStorySeen(href, v);
           }
         }
         return false;
@@ -1226,7 +1289,9 @@
         const bytes = ArrayBuffer.isView(body)
           ? new Uint8Array(body.buffer, body.byteOffset, Math.min(body.byteLength, 16384))
           : new Uint8Array(body, 0, Math.min(body.byteLength, 16384));
-        return STORY_SEEN_RE.test(new TextDecoder('utf-8', { fatal: false }).decode(bytes));
+        const decoded = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+        if (STORY_SEEN_RE.test(decoded)) return true;
+        if (isGraphql) warnUnknownStorySeen(href, decoded);
       }
     } catch { /* ignore unreadable body */ }
     return false;
@@ -2191,7 +2256,7 @@
         tr('Làm mờ tên, ảnh đại diện và tên nhóm để chia sẻ an toàn.', 'Blur names, avatars, and group names for safer sharing.')),
       toggleCard('blockStorySeen',
         tr('Chặn "Đã xem" Story', 'Block Story "Seen" status'),
-        tr('Chặn gửi trạng thái đã xem Story Facebook qua fetch/XHR/sendBeacon (mặc định tắt; nên tải lại trang sau khi bật).', 'Block Facebook Story seen-state requests via fetch/XHR/sendBeacon (off by default; reload after enabling).'), (on) => {
+        tr('Chặn gửi trạng thái đã xem Story qua fetch/XHR/sendBeacon (best-effort: có thể trượt nếu Meta đổi mutation/doc_id; mặc định tắt, nên tải lại trang sau khi bật hoặc tắt).', 'Block Story seen-state requests via fetch/XHR/sendBeacon (best-effort: may miss if Meta renames the mutation/doc_id; off by default, reload after toggling on or off).'), (on) => {
         if (on) {
           installStorySeenBlocker();
           showToast(tr(

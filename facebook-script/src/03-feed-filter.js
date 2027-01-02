@@ -9,6 +9,10 @@
   let inspectedPosts = new WeakSet();
   let postAttempts = new WeakMap();
   const expandedButtons = new WeakSet();
+  let checkedPostButtons = new WeakMap();
+  let checkedReplyButtons = new WeakMap();
+  let checkedActiveDots = new WeakMap();
+  let useResolveCache = new Map();
   let compiledKeywords = [];
   let keywordsCache = null;
   let widerApplied = false;
@@ -64,15 +68,25 @@
         const id = ref.slice(1);
         if (!id || seen.has(id)) continue;
         seen.add(id);
-        const target = document.getElementById(id);
-        if (!target) continue;
-        const uses = target.localName === 'use' ? [target] : target.querySelectorAll('use');
-        if (target.localName === 'text' || (!uses.length && target.textContent)) {
-          out.push(target.textContent);
+        let entry = useResolveCache.get(id);
+        if (entry === undefined) {
+          const target = document.getElementById(id);
+          if (!target) {
+            entry = null;
+          } else {
+            const uses = target.localName === 'use' ? [target] : target.querySelectorAll('use');
+            const text = (target.localName === 'text' || (!uses.length && target.textContent)) ? target.textContent : null;
+            const nextRefs = [];
+            for (const inner of uses) {
+              nextRefs.push(inner.getAttribute('href') || inner.getAttribute('xlink:href') || '');
+            }
+            entry = { text, nextRefs };
+          }
+          useResolveCache.set(id, entry);
         }
-        for (const inner of uses) {
-          next.push(inner.getAttribute('href') || inner.getAttribute('xlink:href') || '');
-        }
+        if (!entry) continue;
+        if (entry.text) out.push(entry.text);
+        if (entry.nextRefs.length) next.push(...entry.nextRefs);
       }
       queue = next;
     }
@@ -159,7 +173,12 @@
     return null;
   }
 
+  const POST_BTN_SEL = '[aria-posinset]:not([data-pan-hidden]) :is([role="button"], button), [role="feed"] :is([role="button"], button)';
+  const REPLY_BTN_SEL_HOME = '[aria-posinset]:not([data-pan-hidden]) :is([role="button"], button), [role="feed"] :is([role="button"], button), [role="dialog"] :is([role="button"], button), [role="complementary"]:not([data-pan-hidden]) :is([role="button"], button)';
+  const REPLY_BTN_SEL_ALL = `${REPLY_BTN_SEL_HOME}, [role="main"] :is([role="button"], button)`;
+
   function scanFeed() {
+    useResolveCache.clear();
     let statsDirty = false;
     const posts = document.querySelectorAll('[aria-posinset], [role="feed"] > div');
     for (const post of posts) {
@@ -185,12 +204,18 @@
     }
 
     if (settings.autoExpandPosts) {
-      const postBtns = document.querySelectorAll('[aria-posinset] :is([role="button"], button), [role="feed"] :is([role="button"], button)');
+      const postBtns = document.querySelectorAll(POST_BTN_SEL);
       for (const btn of postBtns) {
-        if (expandedButtons.has(btn) || btn.closest('[data-pan-hidden]')) continue;
-        const txt = normalizeLabel(btn.textContent);
-        if (!txt || txt.length > 40) continue;
-        if (EXPAND_POST_LABELS.includes(txt) && visibleArea(btn) > 0) {
+        if (expandedButtons.has(btn)) continue;
+        const raw = btn.textContent || '';
+        if (checkedPostButtons.get(btn) === raw) continue;
+        if (btn.closest('[data-pan-hidden]')) continue;
+        const txt = normalizeLabel(raw);
+        if (!txt || txt.length > 40 || !EXPAND_POST_LABELS.includes(txt)) {
+          checkedPostButtons.set(btn, raw);
+          continue;
+        }
+        if (visibleArea(btn) > 0) {
           expandedButtons.add(btn);
           btn.click();
         }
@@ -198,12 +223,18 @@
     }
 
     if (settings.autoExpandReplies) {
-      const replyBtns = document.querySelectorAll('[aria-posinset] :is([role="button"], button), [role="feed"] :is([role="button"], button), [role="dialog"] :is([role="button"], button), [role="complementary"] :is([role="button"], button), [role="main"] :is([role="button"], button)');
+      const replyBtns = document.querySelectorAll(isHomePage() ? REPLY_BTN_SEL_HOME : REPLY_BTN_SEL_ALL);
       for (const btn of replyBtns) {
-        if (expandedButtons.has(btn) || btn.closest('[data-pan-hidden], [role="navigation"], [role="banner"]')) continue;
-        const txt = (btn.textContent || '').replace(/[\u00a0\u200b-\u200f\u2060\ufeff]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
-        if (!txt || txt.length > 120) continue;
-        if (EXPAND_REPLY_RE.test(txt) && visibleArea(btn) > 0) {
+        if (expandedButtons.has(btn)) continue;
+        const raw = btn.textContent || '';
+        if (checkedReplyButtons.get(btn) === raw) continue;
+        if (btn.closest('[data-pan-hidden], [role="navigation"], [role="banner"]')) continue;
+        const txt = raw.replace(/[\u00a0\u200b-\u200f\u2060\ufeff]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+        if (!txt || txt.length > 120 || !EXPAND_REPLY_RE.test(txt)) {
+          checkedReplyButtons.set(btn, raw);
+          continue;
+        }
+        if (visibleArea(btn) > 0) {
           expandedButtons.add(btn);
           btn.click();
         }
@@ -248,17 +279,24 @@
     }
     activeDotsApplied = true;
     for (const dot of document.querySelectorAll('span[data-visualcompletion="ignore"], div[data-visualcompletion="ignore"]')) {
-      if (dot.hasAttribute('data-pan-active-dot') || dot.closest?.('[data-pan-active-dot]')) continue;
-      if (dot.querySelector('a, img, video, [role="link"], span[data-visualcompletion="ignore"], div[data-visualcompletion="ignore"]')) continue;
-      const txt = (dot.textContent || '').trim().toLowerCase();
-      if (!txt || txt.length > 80) continue;
-      if (ACTIVE_DOT_LABELS.some((l) => txt.includes(l))) {
-        const wrap = dot.parentElement;
-        if (wrap && (wrap.textContent || '').trim().length <= 80 && !wrap.querySelector('a, img, video, [role="link"]')) {
-          wrap.setAttribute('data-pan-active-dot', '');
-        } else {
-          dot.setAttribute('data-pan-active-dot', '');
-        }
+      if (dot.hasAttribute('data-pan-active-dot')) continue;
+      const raw = dot.textContent || '';
+      if (!raw || raw.length > 80 || checkedActiveDots.get(dot) === raw) continue;
+      if (dot.closest?.('[data-pan-active-dot]')) continue;
+      if (dot.querySelector('a, img, video, [role="link"], span[data-visualcompletion="ignore"], div[data-visualcompletion="ignore"]')) {
+        checkedActiveDots.set(dot, raw);
+        continue;
+      }
+      const txt = raw.trim().toLowerCase();
+      if (!txt || !ACTIVE_DOT_LABELS.some((l) => txt.includes(l))) {
+        checkedActiveDots.set(dot, raw);
+        continue;
+      }
+      const wrap = dot.parentElement;
+      if (wrap && (wrap.textContent || '').trim().length <= 80 && !wrap.querySelector('a, img, video, [role="link"]')) {
+        wrap.setAttribute('data-pan-active-dot', '');
+      } else {
+        dot.setAttribute('data-pan-active-dot', '');
       }
     }
   }
@@ -324,6 +362,10 @@
     document.querySelectorAll('[data-pan-hidden]').forEach((n) => n.removeAttribute('data-pan-hidden'));
     inspectedPosts = new WeakSet();
     postAttempts = new WeakMap();
+    checkedPostButtons = new WeakMap();
+    checkedReplyButtons = new WeakMap();
+    checkedActiveDots = new WeakMap();
+    useResolveCache.clear();
     for (const k of Object.keys(stats)) stats[k] = 0;
     updateBadge();
     updateStatsView();

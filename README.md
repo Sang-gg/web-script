@@ -10,7 +10,7 @@ Mấy userscript cá nhân tôi viết để dùng Facebook và YouTube trên tr
 
 | Nền tảng | Script | Phiên bản | Tóm tắt | Cài đặt |
 | --- | --- | --- | --- | --- |
-| Facebook | [Facebook Advanced](#facebook-advanced) | `1.3.4` | Lọc bảng tin và cột phải, đổi logo và favicon, thu gọn thanh trái, ẩn thanh phải, khuếch đại âm lượng, PiP, tự chọn tất cả bình luận, làm sạch link, song ngữ VI/EN | [Cài đặt](https://raw.githubusercontent.com/Sang-gg/web-script/main/facebook-script/facebook-advanced.user.js) |
+| Facebook | [Facebook Advanced](#facebook-advanced) | `1.3.5` | Lọc bảng tin và cột phải, đổi logo và favicon, thu gọn thanh trái, ẩn thanh phải, khuếch đại âm lượng, PiP, tự chọn tất cả bình luận, làm sạch link, song ngữ VI/EN | [Cài đặt](https://raw.githubusercontent.com/Sang-gg/web-script/main/facebook-script/facebook-advanced.user.js) |
 | YouTube | [YouTube Premium](#youtube-premium) | `3.5.0` | Giao diện kiểu Premium ở phía trình duyệt, mini player, PiP, tăng âm lượng, chỉnh tốc độ | [Cài đặt](https://raw.githubusercontent.com/Sang-gg/web-script/main/youtube-script/youtube-premium.user.js) |
 | YouTube | [Ad Skip + SponsorBlock](#ad-skip--sponsorblock) | `2.3.0` | Bỏ qua quảng cáo, xoá popup anti-adblock, tích hợp SponsorBlock | [Cài đặt](https://raw.githubusercontent.com/Sang-gg/web-script/main/youtube-script/youtube-adskip-sponsorblock.user.js) |
 | YouTube | [Trình tải video](#trình-tải-video) | `2.0.1` | Thêm nút trên video và Shorts để mở `app.ytsave.to` kèm link sẵn | [Cài đặt](https://raw.githubusercontent.com/Sang-gg/web-script/main/youtube-script/youtube-downloader.user.js) |
@@ -44,7 +44,7 @@ Phím tắt khi xem video: `Q` để bật/tắt PiP, `,` và `.` để tua lùi
 - Xoá tham số theo dõi khỏi link (`fbclid`, `utm_*`, `mibextid`, `__cft__`, `__tn__`...).
 - Mở thẳng link ngoài, bỏ qua trang trung gian `l.facebook.com/l.php` (chỉ nhận `http:` và `https:`).
 - Chế độ chụp màn hình làm mờ avatar, tên người, tên nhóm, tên thẻ Tin và lời nhắc soạn bài chứa tên bạn (trừ icon game/shortcut).
-- Chặn "Đã xem" Story bằng cách chặn request `storiesUpdateSeenState` qua `fetch`, `XMLHttpRequest` và `navigator.sendBeacon` rồi trả phản hồi giả `200 OK` (mặc định tắt, nên tải lại trang sau khi bật).
+- Chặn "Đã xem" Story bằng cách chặn request `storiesUpdateSeenState` qua `fetch`, `XMLHttpRequest` và `navigator.sendBeacon` rồi trả phản hồi giả `200 OK` (best-effort: có thể trượt khi Meta đổi mutation/`doc_id`; mặc định tắt, nên tải lại trang sau khi bật hoặc tắt).
 
 ### Giao diện
 
@@ -113,3 +113,4 @@ Các script chỉ chạy phía trình duyệt (DOM/CSS và Web Audio), không s�
 ## Tác giả
 
 **Pan** ([@Sang-gg](https://github.com/Sang-gg))
+

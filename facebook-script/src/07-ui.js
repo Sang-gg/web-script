@@ -402,7 +402,7 @@
         tr('Làm mờ tên, ảnh đại diện và tên nhóm để chia sẻ an toàn.', 'Blur names, avatars, and group names for safer sharing.')),
       toggleCard('blockStorySeen',
         tr('Chặn "Đã xem" Story', 'Block Story "Seen" status'),
-        tr('Chặn gửi trạng thái đã xem Story Facebook qua fetch/XHR/sendBeacon (mặc định tắt; nên tải lại trang sau khi bật).', 'Block Facebook Story seen-state requests via fetch/XHR/sendBeacon (off by default; reload after enabling).'), (on) => {
+        tr('Chặn gửi trạng thái đã xem Story qua fetch/XHR/sendBeacon (best-effort: có thể trượt nếu Meta đổi mutation/doc_id; mặc định tắt, nên tải lại trang sau khi bật hoặc tắt).', 'Block Story seen-state requests via fetch/XHR/sendBeacon (best-effort: may miss if Meta renames the mutation/doc_id; off by default, reload after toggling on or off).'), (on) => {
         if (on) {
           installStorySeenBlocker();
           showToast(tr(
